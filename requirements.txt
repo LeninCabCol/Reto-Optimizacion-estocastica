@@ -1,0 +1,5 @@
+# Versiones con las que se verificó el proyecto (Python 3.11, Windows).
+# Se instalan con: python -m pip install -r requirements.txt
+numpy==2.4.4
+pandas==3.0.2
+scipy==1.15.3
