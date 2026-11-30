@@ -1,0 +1,16 @@
+prueba,descripcion,valor_observado,criterio,cumple
+A1,"Suma por producto (Productos.solucion) frente al evaluador agregado: R, V y WPI de las 24 soluciones",6.661e-16,error relativo máximo ≤ 1e-9,True
+A2,"Con σ = 0 el evaluador con ruido reproduce R, V, WPI y VS deterministas",6.661e-16,error relativo máximo ≤ 1e-9,True
+A3,"Cálculo producto por producto con pandas sobre las filas crudas, con la misma matriz de ruido (soluciones 0, 11 y 23)",1.642e-15,error relativo máximo ≤ 1e-9,True
+A4,Linealidad: la media de R̃ y de Ṽ coincide con el valor determinista en las 144 combinaciones (máximo |z|; sesgos de VS y WPI informativos),3.557; sesgo medio VS máx |·| = 4.333e-05; sesgo medio WPI máx |·| = 1.772e-03 pp,máx |z| ≤ 5,True
+A5,Desviación de R̃ y Ṽ: simulación frente a fórmula analítica (144 combinaciones),máx |·| R = 0.00731; máx |·| V = 0.00766,|·| ≤ 2 %,True
+A6,Desviación del WPI: simulación frente al método delta (144 combinaciones),máx |·| = 0.00659,|·| ≤ 3 %,True
+A7,Probabilidad de la ventana nominal: simulación frente a la aproximación normal (144 combinaciones),máx |diferencia| = 0.00295; combinaciones fuera del criterio = 0,"|P − P_analítica| ≤ max(0.01, 5·√(P(1−P)/n)) en todas",True
+A8,Reproducibilidad: la misma semilla da los mismos números y otra configuración da números distintos,iguales con la misma semilla: 24/24; distintos con otra configuración: 24/24,24 de 24 en ambas,True
+A9,"Estructura del ruido con 100,000 filas: media y desviación agrupadas; correlación intra-grupo = ρ e inter-grupo ≈ 0",|media| máx = 0.00073; |desv − 1| máx = 0.00078; |corr intra − ρ| máx = 0.00569 (ρ=0.0: corr = 0.0057; ρ=0.5: corr = 0.4986; ρ=1: |corr − 1| = 0.0e+00); |corr inter| máx = 0.00296,"media en ±0.02, desviación en 0.98–1.02, corr intra ±0.015 (ρ = 1: ±1e-9), corr inter ≤ 0.015",True
+A10,Ningún volumen simulado se vuelve negativo: el factor mínimo 1 + σε es positivo en todas las filas de mc_ruido_soluciones.csv,0.379699,mínimo > 0,True
+B1,"Con margen 0, las filas MILP coinciden con la cascada exacta y las filas SA con el recocido de referencia (θ = 10 %)",MILP 12 de 12; SA 12 de 12,12 de 12 y 12 de 12,True
+B2,Regresión del recocido con margen 0: reproduce las corridas registradas en 6 casos (θ = 10 %),6 de 6,6 de 6,True
+B3,Cada solución elegida tiene un escenario por grupo y su WPI exacto está dentro de la ventana con margen,24 de 24,24 de 24,True
+B4,"Con semillas de reporte, la probabilidad mínima (σ = 10 %) cumple el objetivo o la fila declara falta de margen",24 de 24; mínimo P = 0.95179; umbral = 0.94724,todas (salvo sin_margen_suficiente),True
+B5,"Ningún archivo del repo menciona herramientas de IA ni numeración interna de documentos de trabajo (src, results, requirements)",0 coincidencias,0 coincidencias,True
