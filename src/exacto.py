@@ -250,7 +250,7 @@ def main():
     RUTA_RESULTADOS.mkdir(parents=True, exist_ok=True)
     print(f"R0 = {ev.R0:,.2f}  V0 = {ev.V0:,.2f}  VS0 = {ev.VS0:.5f}")
 
-    # ---- Máximo de Revenue por T contra la referencia de la sección 7 ----
+    # ---- Máximo de Revenue por T contra los valores de referencia de un cálculo previo ----
     filas_ref = []
     cumple_ref = True
     for T in T_VALORES:
@@ -296,7 +296,7 @@ def main():
     print("\nCriterios:")
     print("  Solución dentro de la ventana (exacto, 1e-9 pp):", bool(tabla["cumple_ventana"].all()))
     print("  Umbrales de nivel respetados:", bool(tabla["cumple_a_tol"].all() and tabla["cumple_b_tol"].all()))
-    print("  Máx. Revenue coincide con sección 7:", cumple_ref)
+    print("  Máx. Revenue coincide con los valores de referencia:", cumple_ref)
     print(f"Guardado en: {RUTA_RESULTADOS}")
 
 
