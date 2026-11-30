@@ -7,7 +7,7 @@ Dos comprobaciones:
      Para cualquier x factible, R(x) ≤ L(μ) para todo μ ≥ 0, así que
      min_μ L(μ) es una COTA SUPERIOR válida del máximo de Revenue. Si coincide con el
      valor del MILP hasta una brecha pequeña, el MILP está verificado por un método distinto.
-  2. Diagnóstico de la referencia de la sección 7 para T = 0: se vuelve a resolver el
+  2. Diagnóstico del valor de referencia previo para T = 0: se vuelve a resolver el
      MILP con mip_rel_gap = 1e-4 (valor por defecto de HiGHS) para ver si reproduce
      la cifra de referencia de un cálculo previo (R/R0 = 1.00975, WPI = 0.996).
 

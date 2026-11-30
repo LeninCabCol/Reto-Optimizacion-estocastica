@@ -27,6 +27,13 @@ Todos los scripts se corren desde la carpeta del repo, con `python src/<script>.
 | `sensibilidad_theta.csv` | `src/resultados.py` | Recocido para θ ∈ {0, 5, 10, 20} % frente a la cascada exacta del mismo θ |
 | `escala_resultados.csv` | `src/escala.py` | Réplicas 1×, 10× y 100× con datos sintéticos: tiempos del evaluador, recocido (una etapa) y MILP (una etapa, límite 300 s) |
 | (verificación) | `src/verificar_sa.py` | Criterios de aceptación del recocido y reproducibilidad de tres corridas |
+| `mc_ruido_ancla_sigma.csv` | `src/montecarlo.py` | Ancla de σ: mediana y cuartiles del cambio relativo del volumen en las filas con aumento de precio |
+| `mc_ruido_soluciones.csv` | `src/montecarlo.py` | Ruido normal en el volumen para las 24 soluciones de `resultados_por_T.csv` (6 configuraciones, 144 filas): media, desviación y percentiles de R, V, VS y WPI, y probabilidad de la ventana [T, T+1] |
+| `mc_margen_seleccion.csv` | `src/margen_seguridad.py` | Margen de seguridad evaluado por orden, T y método: probabilidad mínima sobre ρ con σ = 10 %, costo en Revenue y margen elegido |
+| `mc_margen_soluciones.csv` | `src/margen_seguridad.py` | Las 24 soluciones elegidas con margen, evaluadas con ruido en el volumen (144 filas) |
+| `mc_verificacion.csv` | `src/verificar_montecarlo.py` | Resultados de las pruebas A1–A10 (ruido en el volumen) y B1–B5 (margen de seguridad) |
+| `../docs/figuras/mc_ruido_prob_vs_margen.png` | `src/margen_seguridad.py` | Probabilidad mínima de cumplir la ventana frente al margen, por T y orden |
+| `../docs/figuras/mc_ruido_wpi_nominal_vs_robusta.png` | `src/margen_seguridad.py` | Distribución del WPI con ruido: solución exacta sin margen frente a la elegida con margen (orden R>V>VS, T = 4) |
 
 ## Semillas y parámetros fijos
 
@@ -36,6 +43,10 @@ Todos los scripts se corren desde la carpeta del repo, con `python src/<script>.
 - Cascada: θ ∈ {0, 5, 10, 20} %; θ = 10 % es el caso base.
 - Recocido: 30 semillas de evaluación (0 a 29) y 5 de calibración (100 a 104).
 - Algoritmo genético: 30 semillas (0 a 29), población 200 y 1,000 generaciones.
+- Ruido en el volumen (`src/montecarlo.py`): `SEMILLA_RUIDO = 20261129`, N = 10⁵ simulaciones por solución y configuración, σ ∈ {5 %, 10 %}, ρ ∈ {0, 0.5, 1} (correlación dentro de cada grupo territorio–categoría).
+- Margen de seguridad (`src/margen_seguridad.py`): márgenes {0, 0.05, 0.10, 0.15, 0.20, 0.30} pp en ambos extremos de la ventana; probabilidad objetivo 0.95 sobre ρ con σ = 10 %.
+
+Los archivos `mc_ruido_*` y `mc_margen_*` corresponden al ruido normal en el volumen (los `montecarlo_*` son del muestreo de soluciones aleatorias). Con ruido de media cero, el valor esperado de Revenue y Volume coincide con el determinista; el ruido aporta dispersión y probabilidad de cumplir el WPI.
 
 ## Reproducibilidad
 

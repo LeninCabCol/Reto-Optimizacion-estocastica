@@ -71,6 +71,7 @@ class Contexto:
         self.ng = [len(f) for f in self.filas]
         self.G = ev.G
         self.R0, self.V0, self.VS0 = ev.R0, ev.V0, ev.VS0
+        self.margen = 0.0   # margen de seguridad (pp) en cada extremo de la ventana de WPI; 0 = ventana nominal [T, T+1]
         es_base = ev.esc["es_base"].to_numpy()
         # Fila del escenario base de cada grupo (inicio del recocido de la etapa 1)
         self.base = [int(f[es_base[f]][0]) for f in ev.filas_por_grupo]
@@ -99,10 +100,11 @@ def objetivo(ctx, ind, sR, sV, sRM):
 def violacion(ctx, T, sR, sV, sN, thr):
     """
     d(x) en pp: violación de la ventana de WPI y de los umbrales (R ≥ a_tol, V ≥ b_tol).
+    La ventana se estrecha ctx.margen pp por cada lado.
     thr: lista de pares (indicador, tol_absoluto) con indicador en {'R', 'V'}.
     """
     W = 100.0 * sN / sR
-    d = max(0.0, T - W, W - (T + 1.0))
+    d = max(0.0, T + ctx.margen - W, W - (T + 1.0 - ctx.margen))
     for ind, tol in thr:
         if ind == "R":
             d += max(0.0, (tol - sR) / ctx.R0 * 100.0)
