@@ -1,0 +1,25 @@
+prueba,descripcion,valor_observado,criterio,cumple
+E1,"Archivos validados cambiados (permitidos: ['requirements.txt', 'results/README.md', 'src/sa.py']): ['requirements.txt', 'results/README.md', 'src/sa.py']; faltantes: []",0,0 archivos no autorizados cambiados o faltantes,True
+E2,"Corridas del recocido con escenarios idénticos a sa_corridas.csv (T = 0 a 5, θ = 10 %)",360 de 360,todas idénticas,True
+E2b,Corridas del genético con escenarios idénticos a ga_corridas.csv,180 de 180,todas idénticas,True
+E3,Cascada exacta nueva vs cascada_exacta.csv (12 casos): error relativo máximo; mismos escenarios: True,0.00e+00,≤ 1e-9 y mismos escenarios,True
+E3b,MILP registrados (84): estados distintos de óptimo/infactible; brecha relativa máxima reportada por HiGHS,0 y 1.47e-08,0 y ≤ 1e-6,True
+E4,"R/R0, V/V0, VS y WPI recalculados producto por producto desde el CSV original (25 soluciones)",5.92e-16,error relativo máximo ≤ 1e-9,True
+E5,Brecha media (%) recalculada con función independiente (54 celdas de la tabla exacto vs recocido),9.71e-17,diferencia máxima ≤ 1e-9,True
+E6a,Media simulada de R/R0 y V/V0 vs valor determinista (fracción de casos a ≤ 3 errores estándar),0.9983 (máx 3.16),≥ 0.99,True
+E6b,Repetir una simulación con la misma semilla da la misma media de R/R0,0.00e+00,diferencia ≤ 1e-12,True
+E6c,"Probabilidades en [0, 1], IC95 contiene la estimación y P(factible completa) ≤ P(WPI)",288 filas,todas cumplen,True
+E6d,Factor de volumen mínimo observado en las simulaciones (positividad),0.466,> 0,True
+E6e,"Estadísticos de N = 1,000 dentro de 3 errores estándar de los de N = 100,000",0.9986 de 1440,≥ 0.99,True
+E6f,Valores por simulación guardados vs resumen (P_wpi y media de R/R0),4.44e-16 en 18 casos,≤ 1e-12,True
+E7,Conteos del muestreo de 10^7 soluciones vs montecarlo_factibilidad.csv (T = 0 a 5),6 de 6,todos idénticos,True
+E8,"Conteos de I1 (grupos, escenarios, territorios, categorías, productos, combinaciones) por tabla agregada y CSV original","(22, 6535, 6, 10); (22, 6535, 6, 10); (182, 456)","coinciden con exp_instancias.csv (22, 6535, 6, 10), (182, 456)",True
+E9,WPI máximo alcanzable 7.236251; T factible más alto 7.2; T infactible más bajo 7.5,7.236251,máximo coincide con wpi_extremos.csv; 7.2 factible y 7.5 infactible,True
+E10,Archivos con referencias prohibidas: []; carpetas __pycache__ en src: 0,0,0,True
+E11,"El entorno registrado contiene modelo, procesador, RAM y sistema operativo de la computadora",faltan: [],ninguno falta,True
+E12,"Exacto y mejor recocido (T = 0 a 5, ambos órdenes) vs resultados_por_T.csv: escenarios y semilla; filas comparadas 24; diferencias: []",0 diferencias de 24,0 diferencias y 24 filas comparadas,True
+E13,"Recocido con y sin registro de trayectoria (semillas 0 a 2, T = 3, R>V>VS): mismo vector final",3 de 3,3 de 3,True
+E5b,Brecha media (%) del algoritmo genético recalculada con función independiente (18 celdas),8.33e-17,diferencia máxima ≤ 1e-9,True
+E5c,"Brecha media (%) del recocido recalculada con las 30 corridas en ['S1_TERR_A', 'S5_CAT_A', 'S4_TERR_F', 'S6_CAT_A_B', 'S2_TERR_A_a_C', 'S3_TERR_A_a_E', 'I2'] (21 celdas)",1.88e-14,diferencia máxima ≤ 1e-9,True
+E15,"MILP registrado en exp_escalabilidad.csv (10 filas: nivel 1 y cascada completa): estado vs status de HiGHS, indicador de límite, tiempo menor al límite y tiempo total ≥ suma de niveles",10 de 10 consistentes [],todas consistentes,True
+E16,"P_factible_completa ≤ min(P_wpi, P_R_ge_Rtol, P_V_ge_Vtol) en las 288 filas",0 filas que violan,0,True

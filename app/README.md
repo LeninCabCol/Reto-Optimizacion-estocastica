@@ -34,7 +34,7 @@ los datos son locales.
 | `datos/datos.js` | Datos generados por `tools/construir_datos.py`. No editar a mano. |
 | `datos/exacto_rejilla.csv` | Cascada exacta (MILP) para T = 0.0 a 7.2 en pasos de 0.1, ambos órdenes. Generado por `tools/precalcular_exacto.py`. |
 | `assets/mapa_mexico.svg` | Límites estatales y contorno de México, solo como fondo de contexto. |
-| `assets/qr.svg` | Código QR (aún no generado; ver «Despliegue»). |
+| `assets/qr.svg`, `assets/qr.png` | Código QR de la dirección pública de la aplicación (https://ensamble-precios.vercel.app/). |
 | `tools/construir_datos.py` | Lee `data/processed/`, `results/` y `datos/exacto_rejilla.csv`, y escribe `datos/datos.js`. |
 | `tools/precalcular_exacto.py` | Calcula la rejilla exacta (MILP) y la guarda en `datos/exacto_rejilla.csv`. |
 | `tools/construir_mapa.py` | Genera `assets/mapa_mexico.svg` a partir del GeoJSON de estados de Natural Earth 10 m. |
@@ -232,8 +232,9 @@ mapa y en el detalle de cada ficha.
    ```bash
    PYTHONDONTWRITEBYTECODE=1 python app/tools/generar_qr.py https://DOMINIO.vercel.app
    ```
-   Requiere `pip install segno`. El QR todavía no existe porque la URL pública no está
-   definida.
+   Requiere `pip install segno`. La aplicación está desplegada en
+   https://ensamble-precios.vercel.app/ y el QR de esa dirección ya está generado en
+   `assets/qr.svg` y `assets/qr.png`.
 
 Copia local de respaldo: la carpeta `app/` completa abre con `python -m http.server` o con
 doble clic en `index.html`.

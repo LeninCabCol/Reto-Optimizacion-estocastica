@@ -1,0 +1,12 @@
+componente,script,semilla,detalle
+Recocido simulado (evaluación),src/sa_registro.py,0 a 29,30 corridas independientes por (orden; T); generador numpy default_rng(semilla)
+Recocido simulado (calibración de lambda),src/sa.py,100 a 104,5 semillas distintas de las de evaluación
+Recocido simulado (convergencia),src/sa_convergencia.py,0 a 29,mismas semillas que la evaluación (T = 3 y 5; orden R>V>VS)
+Recocido simulado (escalabilidad),src/escalabilidad.py,0 a 29,30 semillas por instancia (cascada completa y etapa 1 sola)
+Recocido simulado (malla del WPI),src/curva_wpi.py,0 a 29,30 semillas por T de la malla (T que no estaban en exp_sa_corridas.csv)
+Algoritmo genético,src/ga_registro.py,0 a 29,30 semillas por T; población 200 y 1000 generaciones
+Réplicas sintéticas I2 e I3,src/escala.py,20261128,generador numpy default_rng(20261128); factores U(0.9 1.1) sobre los valores de los escenarios (no son datos del socio formador)
+Muestreo de portafolios uniformes,src/muestreo.py y src/curva_wpi.py,20261127,N = 10^7 en bloques de 250000; un escenario uniforme por grupo
+Ruido en el volumen (N = 100000),src/montecarlo.py y src/margen_seguridad.py,20261129,SeedSequence([20261129; tipo; id_solucion; id_configuracion]) con tipo 0 (evaluación); 1 (selección del margen); 2 (verificación)
+Ruido en el volumen (N = 1000),src/montecarlo_1000.py,20261129,SeedSequence([20261129; 3; id_solucion; id_configuracion]); tipo 3 nuevo e independiente de los anteriores
+MILP (HiGHS),src/exacto.py y src/exacto_registro.py,sin semilla,determinista; mip_rel_gap = 1e-9 y límite de 600 s por problema
