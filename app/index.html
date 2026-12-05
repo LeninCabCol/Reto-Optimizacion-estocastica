@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ensamble de precios por portafolio</title>
+  <meta name="description" content="Elige el incremento ponderado de precio y mira el escenario que el recocido simulado asigna a cada grupo del portafolio.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<a class="saltar" href="#controles">Ir a los controles</a>
+
+<header class="cabecera">
+  <h1>Ensamble de precios por portafolio</h1>
+  <p class="intro">Elige un incremento ponderado de precio (WPI). La aplicación asigna un escenario a cada uno de los 22 grupos territorio–categoría y muestra cuánto cambian el ingreso, el volumen y el valor de mercado.</p>
+  <p class="aviso-datos">Datos anonimizados. Los territorios TERR_A a TERR_F no tienen ubicación real en esta demostración.</p>
+</header>
+
+<main>
+  <section class="bloque" id="controles" aria-labelledby="t-controles">
+    <h2 id="t-controles">Incremento de precio objetivo</h2>
+    <form class="entrada" id="formulario" novalidate>
+      <label class="etiqueta" for="wpi">WPI objetivo (%)</label>
+      <div class="fila-entrada">
+        <input id="wpi" name="wpi" type="text" inputmode="decimal" autocomplete="off" value="3" aria-describedby="ayuda-wpi error-wpi" aria-invalid="false">
+        <button type="submit" class="boton" id="btn-calcular">Calcular</button>
+      </div>
+      <p class="ayuda" id="ayuda-wpi">Entre 0 y <span id="tope-txt">7.236</span>. Acepta punto o coma.</p>
+      <p class="error-wpi" id="error-wpi" aria-live="assertive"></p>
+    </form>
+
+    <div class="orden" role="radiogroup" aria-label="Orden de prioridad de los indicadores">
+      <span class="etiqueta">Orden de prioridad</span>
+      <div class="segmentos" id="orden">
+        <button type="button" role="radio" aria-checked="true" data-orden="R>V>VS">Revenue, luego Volume</button>
+        <button type="button" role="radio" aria-checked="false" data-orden="V>R>VS">Volume, luego Revenue</button>
+      </div>
+    </div>
+
+    <details class="avanzadas">
+      <summary>Opciones avanzadas</summary>
+      <div class="campos">
+        <label>Tolerancia θ
+          <select id="theta">
+            <option value="0">0 %</option>
+            <option value="5">5 %</option>
+            <option value="10" selected>10 %</option>
+            <option value="20">20 %</option>
+          </select>
+        </label>
+        <label>Semilla
+          <input id="semilla" type="number" min="0" max="99999" step="1" value="0" inputmode="numeric">
+        </label>
+        <fieldset class="modo">
+          <legend>Corridas</legend>
+          <label><input type="radio" name="modo" value="una" checked> Una corrida</label>
+          <label><input type="radio" name="modo" value="treinta"> 30 corridas (semillas 0 a 29)</label>
+        </fieldset>
+      </div>
+    </details>
+  </section>
+
+  <section class="bloque resultado" aria-labelledby="t-resultado" aria-live="polite">
+    <h2 id="t-resultado">Resultado</h2>
+
+    <p class="rotulo" id="rotulo"></p>
+    <p class="aviso-entrada" id="nota-entrada" hidden></p>
+
+    <div class="regla-wrap">
+      <div class="regla" id="regla" role="img" aria-label="Escala de WPI de 0 a 9 por ciento con la ventana objetivo y el valor obtenido">
+        <div class="ventana" id="ventana"></div>
+        <div class="maximo" id="maximo" title="Máximo WPI alcanzable con los datos"></div>
+        <div class="aguja" id="aguja"></div>
+        <div class="tics" id="tics"></div>
+      </div>
+      <p class="leyenda-regla">La franja marca la ventana [T, T+1]. La línea discontinua señala el máximo alcanzable con los datos, <span id="maximo-txt">7.236</span> %.</p>
+    </div>
+
+    <div class="wpi-grande">
+      <p class="wpi-valor"><span id="wpi-valor">–</span><span class="unidad"> % WPI</span></p>
+      <p class="wpi-estado" id="wpi-estado" role="status"></p>
+    </div>
+
+    <div class="aviso-error" id="aviso" hidden></div>
+
+    <dl class="cifras">
+      <div class="cifra" id="cifra-r">
+        <dt>Revenue</dt>
+        <dd><span class="num" data-valor="">–</span> <span class="delta"></span></dd>
+        <dd class="nota">MXN, sin periodo: los datos no lo indican</dd>
+      </div>
+      <div class="cifra" id="cifra-v">
+        <dt>Volume</dt>
+        <dd><span class="num" data-valor="">–</span> <span class="delta"></span></dd>
+        <dd class="nota">UC frente a la situación base</dd>
+      </div>
+      <div class="cifra" id="cifra-vs">
+        <dt>Value Share</dt>
+        <dd><span class="num" data-valor="">–</span> <span class="delta"></span></dd>
+        <dd class="nota">Casi no cambia: ±0.3 % en los datos</dd>
+      </div>
+    </dl>
+
+    <div class="progreso" id="progreso" hidden>
+      <div class="barra"><span id="barra-avance"></span></div>
+      <p id="progreso-texto"></p>
+    </div>
+
+    <p class="meta" id="meta"></p>
+    <button type="button" class="boton" id="btn-30" hidden>Correr las 30 semillas</button>
+  </section>
+
+  <section class="bloque" aria-labelledby="t-comparacion">
+    <h2 id="t-comparacion">Comparación para el WPI elegido</h2>
+    <div class="tabla-wrap">
+      <table class="tabla tabla-apilable" id="tabla-comp" role="table">
+        <caption class="sr">Revenue, Volume, Value Share y WPI por método</caption>
+        <thead>
+          <tr role="row"><th scope="col" role="columnheader">Método</th><th scope="col" role="columnheader">Revenue</th><th scope="col" role="columnheader">Volume</th><th scope="col" role="columnheader">VS</th><th scope="col" role="columnheader">WPI</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="notas-comp" id="que-optimiza"></p>
+    <ul class="notas-comp">
+      <li>Situación base: precios actuales, sin cambio. Es la referencia de todas las variaciones.</li>
+      <li>Recocido en vivo: el método propuesto, corrido en este navegador con la semilla indicada.</li>
+      <li>Exacto: solución óptima de la cascada (MILP), precalculada en pasos de 0.1 % de WPI.</li>
+    </ul>
+    <p class="nota-signo">Cómo leer los gaps (solo frente al exacto): gap = (exacto − obtenido) ÷ exacto. Un gap positivo quiere decir que la corrida quedó por debajo del exacto; uno negativo, que quedó por encima. El exacto es otra solución de la misma cascada, así que lo que importa es que los valores queden cerca de cero.</p>
+    <p class="honestidad" id="honestidad"></p>
+  </section>
+
+  <section class="bloque" aria-labelledby="t-territorios">
+    <h2 id="t-territorios">Territorios</h2>
+    <div class="territorios">
+      <div class="mapa-wrap">
+        <img class="mapa" src="assets/mapa_mexico.svg" width="295" height="184" alt="" aria-hidden="true">
+        <p class="pie-mapa">Mapa de contexto: los territorios están anonimizados y su ubicación no se muestra. Las fichas no están colocadas en el mapa.</p>
+      </div>
+      <div class="fichas-wrap">
+        <div class="fichas" id="fichas" role="group" aria-label="Territorios"></div>
+        <div class="leyenda-color" aria-hidden="true">
+          <span class="gradiente"></span>
+          <span class="escala"><span>0 %</span><span><span id="escala-max">7.236</span> %</span></span>
+        </div>
+      </div>
+    </div>
+
+    <section class="detalle" id="detalle" aria-live="polite" tabindex="-1" hidden></section>
+
+    <div class="acciones">
+      <button type="button" class="boton secundario" id="btn-lista" aria-expanded="false" aria-controls="lista-wrap">Ver los 22 grupos en lista</button>
+      <button type="button" class="boton secundario" id="btn-csv">Descargar vector de escenarios</button>
+    </div>
+    <div class="tabla-wrap" id="lista-wrap" hidden>
+      <table class="tabla tabla-apilable" id="tabla-grupos" role="table">
+        <caption class="sr">Escenario elegido por grupo</caption>
+        <thead>
+          <tr role="row"><th scope="col" role="columnheader">Grupo</th><th scope="col" role="columnheader">Territorio</th><th scope="col" role="columnheader">Categoría</th><th scope="col" role="columnheader">Escenario</th><th scope="col" role="columnheader" class="num">WPI del grupo</th><th scope="col" role="columnheader" class="num">Revenue frente a base</th><th scope="col" role="columnheader" class="num">Volume frente a base</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="pie">
+  <p id="procedencia"></p>
+  <p>Mapa: límites estatales de México, Natural Earth 10 m (dominio público), solo como fondo.</p>
+</footer>
+
+<script src="datos/datos.js"></script>
+<script src="js/prng.js"></script>
+<script src="js/modelo.js"></script>
+<script src="js/sa.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
