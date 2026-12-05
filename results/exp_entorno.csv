@@ -1,0 +1,37 @@
+seccion,clave,valor,fuente
+hardware,fabricante,Dell Inc.,Win32_ComputerSystem
+hardware,modelo,Dell G15 5530,Win32_ComputerSystem
+hardware,ram_bytes,34029125632,Win32_ComputerSystem
+hardware,ram_gib,31.69,Win32_ComputerSystem (bytes / 1024^3)
+hardware,procesador_0,13th Gen Intel(R) Core(TM) i7-13650HX,Win32_Processor
+hardware,nucleos_fisicos_0,14,Win32_Processor
+hardware,procesadores_logicos_0,20,Win32_Processor
+hardware,frecuencia_reportada_mhz_0,2600,Win32_Processor.MaxClockSpeed (frecuencia reportada por Windows)
+hardware,frecuencia_maxima_turbo,no verificado,no está disponible en Windows; requeriría la ficha oficial del fabricante
+hardware,disco_0_modelo,NVMe PM9C1a Samsung 512GB,Win32_DiskDrive
+hardware,disco_0_tamano_gb_decimal,512.1,Win32_DiskDrive.Size / 1e9
+hardware,disco_1_modelo,NVMe WD_BLACK SN770 2TB,Win32_DiskDrive
+hardware,disco_1_tamano_gb_decimal,2000.4,Win32_DiskDrive.Size / 1e9
+sistema,sistema_operativo,Microsoft Windows 11 Home Single Language,Win32_OperatingSystem
+sistema,version_so,10.0.26300,Win32_OperatingSystem
+sistema,arquitectura,64 bits,Win32_OperatingSystem
+sistema,plan_de_energia_al_registrar,GUID de plan de energía: 381b4222-f694-41f0-9685-ff5bb260df2e  (Equilibrado),powercfg /getactivescheme (se registra al momento de correr este script)
+software,python,3.11.0,sys.version
+software,implementacion_python,CPython,platform
+software,numpy,2.4.4,importlib.metadata
+software,pandas,3.0.2,importlib.metadata
+software,scipy,1.15.3,importlib.metadata
+software,matplotlib,3.10.8,importlib.metadata
+software,ipykernel,6.30.1,importlib.metadata (solo para el notebook)
+software,nbformat,5.10.4,importlib.metadata (solo para el notebook)
+software,nbconvert,7.17.1,importlib.metadata (solo para el notebook)
+software,nbclient,0.10.4,importlib.metadata (solo para el notebook)
+software,node_js,v24.20.0,node --version (solo se usa en las pruebas de la aplicación)
+software,solver_milp,HiGHS vía scipy.optimize.milp (scipy 1.15.3),src/exacto.py
+software,aplicacion_web,https://ensamble-precios.vercel.app/,dato del equipo
+software,repositorio,https://github.com/LeninCabCol/Reto-Optimizacion-estocastica,dato del equipo
+procesos,recocido_simulado,"1 proceso de Python, secuencial",src/sa.py
+procesos,algoritmo_genetico,"1 proceso de Python, secuencial",src/ga.py
+procesos,milp,HiGHS con la configuración por defecto de SciPy; si usa varios hilos internos: no verificado,src/exacto.py
+procesos,rejilla_exacta_de_la_aplicacion,6 procesos en paralelo (los tiempos de esa rejilla no se usan como tiempos del experimento),app/README.md
+procesos,experimentos_con_tiempos_citados,"un proceso a la vez, secuencial, en esta misma computadora",protocolo de medición

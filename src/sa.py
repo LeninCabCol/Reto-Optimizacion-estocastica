@@ -56,6 +56,7 @@ N_ESTADOS_CALIBRACION = 200    # estados uniformes para calibrar T₀
 N_MOV_POR_ESTADO = 100         # movimientos por estado para calibrar T₀
 RECALCULO_CADA = 5000          # recalcular sumas desde cero (control de deriva numérica)
 TOL_FACTIBLE_PP = 1e-9         # tolerancia de factibilidad (pp)
+PASO_TRAYECTORIA = 1000        # cada cuántas iteraciones se anota la trayectoria (si se pide)
 
 
 class Contexto:
@@ -113,11 +114,15 @@ def violacion(ctx, T, sR, sV, sN, thr):
     return d
 
 
-def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA):
+def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA,
+             trayectoria=None, etapa=None):
     """
     Una etapa de recocido. Maximiza Z = f(x) − λ·d(x) partiendo de x0.
     Devuelve (mejor_factible_x, mejor_f, x_final, d_final). mejor_factible_x es None si
     ninguna solución visitada cumple la ventana y los umbrales.
+    trayectoria: lista opcional; si se da, cada PASO_TRAYECTORIA iteraciones se anexa
+    (etapa, iteración, temperatura, f actual, mejor f factible, d). Solo registra: no
+    consume números aleatorios, así que no cambia el resultado.
     """
     M = iteraciones
     # Números aleatorios pre-generados (un grupo y dos uniformes por iteración)
@@ -159,6 +164,8 @@ def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA):
                     mejor_f = f
                     mejor_x = list(x)
         temp *= alfa
+        if trayectoria is not None and (k + 1) % PASO_TRAYECTORIA == 0:
+            trayectoria.append((etapa, k + 1, temp, f, mejor_f if mejor_x is not None else math.nan, d))
         if (k + 1) % RECALCULO_CADA == 0:            # evita deriva acumulada
             sR, sV, sN, sRM = sumas(ctx, x)
             d = violacion(ctx, T, sR, sV, sN, thr)
@@ -223,10 +230,11 @@ def umbral(valor_optimo, valor_base, theta):
     return valor_optimo - theta * abs(valor_optimo - valor_base)
 
 
-def cascada_sa(ctx, T, orden, theta, lam, semilla):
+def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
     """
     Cascada por etapas con recocido. Devuelve un diccionario con la solución final,
-    su evaluación y el número de evaluaciones usadas.
+    su evaluación y el número de evaluaciones usadas. `trayectoria` (opcional): lista
+    donde se anota la convergencia de cada etapa (ver `recocido`).
     """
     rng = np.random.default_rng(semilla)
     a, b, _ = orden
@@ -237,7 +245,8 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla):
     # ---- Etapa 1: maximizar a desde la solución base ----
     T0, ev_cal = temperatura_inicial(ctx, T, a, [], lam, rng)
     evals += ev_cal
-    mejor1, f1, x1_final, d1 = recocido(ctx, T, a, [], ctx.base, lam, T0, rng)
+    mejor1, f1, x1_final, d1 = recocido(ctx, T, a, [], ctx.base, lam, T0, rng,
+                                        trayectoria=trayectoria, etapa=1)
     evals += ITER_POR_ETAPA
     if mejor1 is None:
         return _fallo(ctx, T, orden, theta, x1_final, "etapa 1 sin factible", evals, t_inicio)
@@ -249,7 +258,8 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla):
     thr2 = [(a, a_tol)]
     T0, ev_cal = temperatura_inicial(ctx, T, b, thr2, lam, rng)
     evals += ev_cal
-    mejor2, f2, x2_final, d2 = recocido(ctx, T, b, thr2, mejor1, lam, T0, rng)
+    mejor2, f2, x2_final, d2 = recocido(ctx, T, b, thr2, mejor1, lam, T0, rng,
+                                        trayectoria=trayectoria, etapa=2)
     evals += ITER_POR_ETAPA
     if mejor2 is None:
         return _fallo(ctx, T, orden, theta, x2_final, "etapa 2 sin factible", evals, t_inicio)
@@ -261,7 +271,8 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla):
     thr3 = [(a, a_tol), (b, b_tol)]
     T0, ev_cal = temperatura_inicial(ctx, T, "VS", thr3, lam, rng)
     evals += ev_cal
-    mejor3, f3, x3_final, d3 = recocido(ctx, T, "VS", thr3, mejor2, lam, T0, rng)
+    mejor3, f3, x3_final, d3 = recocido(ctx, T, "VS", thr3, mejor2, lam, T0, rng,
+                                        trayectoria=trayectoria, etapa=3)
     evals += ITER_POR_ETAPA
     if mejor3 is None:
         return _fallo(ctx, T, orden, theta, x3_final, "etapa 3 sin factible", evals, t_inicio)

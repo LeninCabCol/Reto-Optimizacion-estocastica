@@ -1,0 +1,12 @@
+id_cifra,descripcion,valor,archivo,columna,formula_o_procedimiento,verificada_con
+C01,WPI máximo alcanzable (pp),7.236251177383123,wpi_extremos.csv,WPI_pp,MILP: maximizar WPI sin otra restricción,E9
+C02,Espacio de búsqueda (log10),46.76907287,exp_instancias.csv,log10_espacio_de_busqueda,suma de log10(n_g) sobre los 22 grupos,E8
+C03_T3,Exacto R>V>VS T=3: R/R0,1.0186047700635543,exp_exacto_cascada.csv,R_sobre_R0,"R(x)/R0 de la solución del MILP (cascada, θ=10 %)","E3, E4"
+C04_T3,Exacto R>V>VS T=3: tiempo total (s),6.109,exp_exacto_cascada.csv,tiempo_total_s,"suma de los tiempos de todos los MILP de la cascada, medidos uno a uno",E3
+C05_T3,Recocido R>V>VS T=3: % factible,100.0,exp_sa_corridas.csv,cumple,media de la columna cumple sobre 30 semillas,E2
+C06_T3,Recocido R>V>VS T=3: tiempo medio (s),0.5714666666666667,exp_sa_corridas.csv,tiempo_s,media sobre 30 semillas,E2
+C07_T3,Recocido R>V>VS T=3: R/R0 medio,1.0186095446480952,exp_sa_corridas.csv,R_sobre_R0,media de corridas factibles,"E2, E4"
+C08,Genético T=5: % factible,33.33333333333333,exp_ga_corridas.csv,cumple,media sobre 30 semillas,E2b
+C09,"Solución final (recocido con margen), σ=10 %, ρ=0.5: P(WPI en la ventana)",1.0,exp_mc1000_soluciones.csv,P_wpi,"fracción de 1,000 simulaciones con T ≤ WPI ≤ T+1",E6
+C10,"Solución final, σ=10 %, ρ=0.5: P(factibilidad completa)",0.49,exp_mc1000_soluciones.csv,P_factible_completa,ventana ∧ R ≥ R_tol ∧ V ≥ V_tol,E6
+C11,WPI máximo en 10^7 portafolios uniformes (pp),5.388946486279434,exp_factibilidad_muestreo.csv,WPI_maximo_en_la_muestra_pp,máximo del WPI en el muestreo,E7

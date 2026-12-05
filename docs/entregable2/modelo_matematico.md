@@ -128,5 +128,5 @@ Cada nivel se resuelve como un MILP con `scipy.optimize.milp` (HiGHS), con `mip_
 ## 8. Fuera del modelo de la Etapa 2
 
 - Penalización continua del WPI (D6): solo se usa en el recocido, no en los MILP.
-- Ruido en el volumen (Monte Carlo con ruido en el volumen): queda para la Etapa 3.
+- Ruido en el volumen (Monte Carlo con ruido en el volumen): no entra al modelo de optimización. Se aplica después de la búsqueda para evaluar las soluciones (valor esperado, dispersión y probabilidad de cumplir la ventana del WPI) y para elegir el margen de seguridad; ver `src/montecarlo.py` y `src/margen_seguridad.py`.
 - Frente de Pareto por ε-constraint: queda opcional para la Etapa 3.

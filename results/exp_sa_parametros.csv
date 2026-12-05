@@ -1,0 +1,22 @@
+parametro,valor
+método,"recocido simulado por etapas (cascada jerárquica, 3 etapas)"
+iteraciones_por_etapa,100000
+etapas,3
+evaluaciones_por_cascada (3 × iteraciones + calibración de T0),360000
+criterio_de_paro,presupuesto fijo de iteraciones por etapa (sin paro anticipado)
+movimiento,cambiar el escenario de un grupo elegido al azar por otro del mismo grupo
+solucion_inicial,escenario base de cada grupo (etapa 1); mejor solución de la etapa previa (etapas 2 y 3)
+enfriamiento,geométrico de T0 a 1e-3·T0 en las iteraciones de cada etapa
+razon_T_final,0.001
+temperatura_inicial,T0 tal que 80% de los movimientos aleatorios se acepten (bisección)
+estados_calibracion_T0,200
+movimientos_por_estado_T0,100
+lambda_penalizacion,0.0218781642980876
+multiplicador_lambda,2.0
+recalculo_de_sumas_cada,5000
+tolerancia_de_factibilidad_pp,1e-09
+theta,0.1
+ordenes_de_prioridad,R>V>VS y V>R>VS
+semillas_de_evaluacion,0 a 29 (30 semillas)
+semillas_de_calibracion_de_lambda,100 a 104
+T_valores_pp,"0, 1, 2, 3, 4, 5, 6, 6.5, 7, 7.2, 7.5"
