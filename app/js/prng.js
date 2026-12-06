@@ -1,6 +1,6 @@
 /*
- * Generador de números pseudoaleatorios con semilla (mulberry32).
- * Misma semilla => misma secuencia. Se usa en el recocido para que cada corrida sea reproducible.
+ * Generador de números pseudoaleatorios con semilla (mulberry32). Con la misma semilla sale
+ * la misma secuencia, y por eso cada corrida del recocido se puede repetir.
  */
 (function (global) {
   "use strict";

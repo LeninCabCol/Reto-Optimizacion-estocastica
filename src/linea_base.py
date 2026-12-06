@@ -1,14 +1,14 @@
 """
-Línea base de no regresión: suma SHA-256 de los archivos validados del repositorio.
+Línea base para detectar cambios: guarda la suma SHA-256 de los archivos ya validados del repositorio.
 
-Qué hace:
+Uso:
   * `python src/linea_base.py guardar`  escribe results/exp_linea_base_hashes.csv con la
     suma SHA-256 de cada archivo de src/, results/ (sin los exp_*), data/processed/,
     docs/figuras/ (sin los exp_*) y requirements.txt.
-  * `python src/linea_base.py comparar` compara el estado actual contra ese archivo y
-    lista los archivos que cambiaron, desaparecieron o son nuevos.
+  * `python src/linea_base.py comparar` compara el estado actual con ese archivo y lista
+    los archivos que cambiaron, desaparecieron o son nuevos.
 
-Sirve para comprobar que los experimentos nuevos no alteraron resultados ya validados.
+Sirve para comprobar que los experimentos nuevos no alteraron resultados que ya estaban validados.
 """
 
 import hashlib
@@ -32,7 +32,7 @@ def suma(ruta):
 
 
 def archivos():
-    """Archivos validados (todo lo que no sea nuevo, es decir, sin prefijo exp_ ni __pycache__)."""
+    """Archivos ya validados: todos menos los que empiezan con exp_ y los __pycache__."""
     lista = []
     for carpeta in CARPETAS:
         for ruta in sorted((RAIZ / carpeta).rglob("*")):

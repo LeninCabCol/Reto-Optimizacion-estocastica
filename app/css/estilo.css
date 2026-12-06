@@ -1,5 +1,5 @@
-/* Dirección visual: papel frío, tinta azul marino y una sola señal naranja.
-   El WPI es una regla graduada (la escala de la ventana de factibilidad), no una tarjeta. */
+/* Estilo visual: papel frío, tinta azul marino y un solo color de señal, el naranja.
+   El WPI se muestra como una regla graduada (la escala de la ventana de factibilidad), no como tarjeta. */
 
 :root {
   --papel: #ecefea;
@@ -7,9 +7,9 @@
   --tinta: #10233a;
   --tinta-suave: #3c4e61;
   --filo: #aebbb6;
-  /* Señal para gráficos y avisos (aguja, bordes). Para TEXTO pequeño se usa --senal-texto:
-     #e4572e sobre #ecefea da 3.17:1 (no cumple 4.5:1). #a53f1f da 5.43:1 sobre #ecefea,
-     5.03:1 sobre #e2e7e2 y 5.36:1 sobre #fbe9e3 (cálculo WCAG 2.x). Misma familia (tono ~14°). */
+  /* Color de señal para gráficos y avisos (aguja, bordes). Para texto chico se usa --senal-texto:
+     #e4572e sobre #ecefea da 3.17:1 y no llega a 4.5:1. #a53f1f da 5.43:1 sobre #ecefea,
+     5.03:1 sobre #e2e7e2 y 5.36:1 sobre #fbe9e3 (cálculo WCAG 2.x). Es del mismo tono (~14°). */
   --senal: #e4572e;
   --senal-texto: #a53f1f;
   --frio: #2f6f73;
@@ -75,7 +75,7 @@ img {
   top: 12px;
 }
 
-/* ---------- Cabecera ---------- */
+/* Cabecera */
 
 .cabecera {
   padding: 28px 20px 8px;
@@ -108,7 +108,7 @@ img {
   max-width: 60ch;
 }
 
-/* ---------- Bloques ---------- */
+/* Bloques */
 
 main {
   max-width: 1080px;
@@ -128,9 +128,9 @@ main {
   margin: 0 0 14px;
 }
 
-/* ---------- Controles ---------- */
+/* Controles */
 
-/* Entrada del WPI: campo de texto con teclado numérico y botón de cálculo. */
+/* Campo del WPI: texto con teclado numérico y botón para calcular. */
 .entrada {
   display: grid;
   gap: 6px;
@@ -295,7 +295,7 @@ main {
   accent-color: var(--tinta);
 }
 
-/* ---------- Regla de WPI ---------- */
+/* Regla de WPI */
 
 .regla-wrap {
   padding: 4px 0 0;
@@ -385,7 +385,7 @@ main {
   color: var(--tinta-suave);
 }
 
-/* ---------- Resultado ---------- */
+/* Resultado */
 
 .wpi-grande {
   margin-top: 10px;
@@ -419,7 +419,7 @@ main {
   font-weight: 600;
 }
 
-/* Rótulo que dice a qué WPI objetivo corresponde el resultado mostrado. */
+/* Rótulo que dice a qué WPI objetivo corresponde el resultado que se ve. */
 .rotulo {
   margin: 0 0 12px;
   font-size: 1.05rem;
@@ -566,7 +566,7 @@ main {
   margin-top: 0;
 }
 
-/* ---------- Tablas ---------- */
+/* Tablas */
 
 .tabla-wrap {
   overflow-x: auto;
@@ -637,10 +637,10 @@ main {
   font-size: 0.95rem;
 }
 
-/* ---------- Mapa y fichas ---------- */
+/* Mapa y fichas */
 
-/* Móvil: el mapa va arriba, a todo el ancho; las fichas siguen debajo.
-   Escritorio (720 px o más): mapa a la izquierda y fichas a la derecha. */
+/* En celular el mapa va arriba, a todo el ancho, y las fichas abajo.
+   En escritorio (720 px o más) el mapa va a la izquierda y las fichas a la derecha. */
 .territorios {
   display: grid;
   gap: 18px;
@@ -656,7 +656,7 @@ main {
   width: 100%;
   max-width: 420px;
   height: auto;
-  /* Colores fijados en el propio SVG (papel-2 para estados, filo para líneas, tinta-suave para el país). */
+  /* Los colores están en el propio SVG (papel-2 en los estados, filo en las líneas, tinta-suave en el país). */
 }
 
 .fichas-wrap {
@@ -676,9 +676,9 @@ main {
   margin-top: 18px;
 }
 
-/* El color de la ficha (rampa frío–cálido–señal por WPI del territorio) va en la franja superior.
-   Así el texto siempre está sobre el papel: tinta sobre #ecefea da 13.7:1. Con el color de fondo
-   ninguna tinta ni papel llegaba a 4.5:1 en los tonos medios de la rampa. */
+/* El color de la ficha (rampa frío–cálido–señal según el WPI del territorio) va en la franja de arriba.
+   Así el texto queda siempre sobre el papel: tinta sobre #ecefea da 13.7:1. Si el color fuera el
+   fondo, ni la tinta ni el papel llegaban a 4.5:1 en los tonos medios de la rampa. */
 .ficha {
   min-height: 84px;
   padding: 10px 12px;
@@ -762,7 +762,7 @@ main {
   cursor: pointer;
 }
 
-/* ---------- Pie ---------- */
+/* Pie */
 
 .pie {
   max-width: 1080px;
@@ -783,7 +783,7 @@ main {
   overflow-wrap: break-word;
 }
 
-/* ---------- Pantallas medianas y grandes ---------- */
+/* Pantallas medianas y grandes */
 
 @media (min-width: 720px) {
   .fichas {
@@ -822,7 +822,7 @@ main {
   }
 }
 
-/* Tablas: por debajo de 720 px cada fila es un bloque con etiquetas (ver tabla-apilable). */
+/* Tablas: abajo de 720 px cada fila se vuelve un bloque con etiquetas (ver tabla-apilable). */
 @media (max-width: 719px) {
   .tabla-apilable thead {
     position: absolute;
@@ -897,7 +897,7 @@ main {
   }
 }
 
-/* ---------- Movimiento reducido ---------- */
+/* Movimiento reducido */
 
 @media (prefers-reduced-motion: reduce) {
   *,

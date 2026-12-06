@@ -2,16 +2,16 @@
 Margen de seguridad en la ventana del WPI (Entregable 2).
 
 Con ruido en el volumen, una solución que queda en el borde de la ventana [T, T+1]
-cumple el WPI solo alrededor de la mitad de las veces. Aquí la cascada (MILP y recocido)
-se vuelve a correr con la ventana estrechada [T+m, T+1−m]. Para cada orden de prioridad
-y cada T se elige el menor margen m de la rejilla cuya probabilidad mínima de cumplir la
-ventana nominal, sobre las tres correlaciones con σ = 10 %, es al menos 0.95. Las
-semillas de selección son distintas de las de reporte.
+cumple el WPI más o menos la mitad de las veces. Por eso la cascada (MILP y recocido) se
+vuelve a correr con la ventana estrechada [T+m, T+1−m]. Para cada orden de prioridad y
+cada T se toma el margen m más chico de la rejilla con el que la probabilidad mínima de
+cumplir la ventana nominal (sobre las tres correlaciones, con σ = 10 %) llega a 0.95. Las
+semillas de selección son otras que las de reporte.
 
-Regla de elección (la misma para MILP y recocido): el margen más chico con P_min ≥ 0.95.
-Si ninguno lo cumple, se toma el mayor margen evaluado y se marca sin_margen_suficiente.
+La regla es la misma para MILP y recocido: el margen más chico con P_min ≥ 0.95. Si
+ninguno lo logra, se toma el mayor margen evaluado y se marca sin_margen_suficiente.
 
-Ejecución: python src/margen_seguridad.py   (tarda del orden de una hora)
+Ejecución: python src/margen_seguridad.py   (tarda alrededor de una hora)
 Escribe results/mc_margen_seleccion.csv, results/mc_margen_soluciones.csv y dos figuras
 en docs/figuras/.
 """
@@ -31,7 +31,7 @@ RUTA_RESULTADOS = RAIZ / "results"
 RUTA_FIGURAS = RAIZ / "docs" / "figuras"
 
 MARGENES = [0.0, 0.05, 0.10, 0.15, 0.20, 0.30]   # pp, igual en ambos extremos: ventana [T+m, T+1−m]
-OBJETIVO_P = 0.95                                  # probabilidad mínima exigida
+OBJETIVO_P = 0.95                                  # probabilidad mínima que se pide
 SIGMA_DISENO = 0.10                                # el ruido más alto de la rejilla
 THETA = 0.10
 T_VALORES = [0, 1, 2, 3, 4, 5]
@@ -47,7 +47,7 @@ COLUMNAS_ENTERAS = ["T_pp", "semilla_sa", "n_semillas_cumplen"]
 
 
 def cargar_lambda():
-    """Parámetro λ del recocido: el de mejor tasa factible y menor error de VS (como en la prueba de escala)."""
+    """λ del recocido: el de mejor tasa factible y menor error de VS, igual que en la prueba de escala."""
     tabla = pd.read_csv(RUTA_RESULTADOS / "sa_calibracion_lambda.csv")
     elegido = tabla.sort_values(["tasa_factible", "error_abs_VS_medio"],
                                 ascending=[False, True]).iloc[0]
@@ -55,19 +55,19 @@ def cargar_lambda():
 
 
 def id_seleccion(idx_metodo, idx_orden, T, idx_margen):
-    """Identificador de la familia de selección (semillas de selección, distintas de las de reporte)."""
+    """Identificador de la familia de selección (semillas que no se repiten con las de reporte)."""
     return ((idx_metodo * 2 + idx_orden) * 6 + T) * len(MARGENES) + idx_margen
 
 
 def id_robusta(idx_metodo, idx_orden, T):
-    """Identificador de las soluciones elegidas con margen (semillas de reporte)."""
+    """Identificador de las soluciones que se eligieron con margen (semillas de reporte)."""
     return 100 + idx_metodo * 12 + idx_orden * 6 + T
 
 
 def cascada_con_margen(ev, T, orden, theta, margen):
     """
     Cascada exacta (MILP) con la ventana estrechada [T + margen, T + 1 − margen].
-    Misma lógica que exacto.cascada y exacto.maximizar_vs; con margen 0 da los mismos vectores.
+    Sigue la misma lógica que exacto.cascada y exacto.maximizar_vs; con margen 0 da los mismos vectores.
     """
     a, b, _ = orden
     base = {"R": ev.R0, "V": ev.V0}
@@ -87,7 +87,7 @@ def cascada_con_margen(ev, T, orden, theta, margen):
     # Nivel 2
     x2 = resolver(b, {a: a_tol - exacto.HOLGURA_REL * base[a]})
     b_tol = exacto.umbral(exacto.valor(ev, x2, b), base[b], theta)
-    # Nivel 3: VS por Dinkelbach
+    # Nivel 3: VS con Dinkelbach
     minimos3 = {a: a_tol - exacto.HOLGURA_REL * base[a], b: b_tol - exacto.HOLGURA_REL * base[b]}
     x, lam = x2, exacto.valor(ev, x2, "VS")
     for _ in range(exacto.ITER_MAX_DINKELBACH):
@@ -101,8 +101,8 @@ def cascada_con_margen(ev, T, orden, theta, margen):
 
 def p_diseno(prods, ev, ids, T, id_sol):
     """
-    Probabilidad de cumplir la ventana nominal [T, T+1] con σ = 10 % y las tres ρ,
-    con semillas de selección. Devuelve (lista de tres probabilidades, mínimo).
+    Probabilidad de cumplir la ventana nominal [T, T+1] con σ = 10 % y las tres ρ, usando
+    semillas de selección. Devuelve (lista de las tres probabilidades, el mínimo).
     """
     sol = prods.solucion(ids)
     lista = []
@@ -117,9 +117,9 @@ def p_diseno(prods, ev, ids, T, id_sol):
 
 def aplicar_eleccion(df):
     """
-    Costo en Revenue frente al margen 0 y elección del margen, por (método, orden, T).
-    Elegido = margen más chico con P_min ≥ OBJETIVO_P; si no hay, el mayor margen evaluado
-    con sin_margen_suficiente = True.
+    Calcula el costo en Revenue frente al margen 0 y elige el margen, por (método, orden, T).
+    Se elige el margen más chico con P_min ≥ OBJETIVO_P; si ninguno sirve, el mayor margen
+    evaluado, con sin_margen_suficiente = True.
     """
     df = df.copy()
     df["costo_R_sobre_R0"] = np.nan
@@ -140,7 +140,7 @@ def aplicar_eleccion(df):
 
 
 def seleccionar_margen_milp(ev, prods):
-    """Rejilla completa de márgenes para la cascada exacta (2 órdenes × 6 T × 6 márgenes)."""
+    """Prueba todos los márgenes con la cascada exacta (2 órdenes × 6 T × 6 márgenes)."""
     filas = []
     for idx_orden, orden_txt in enumerate(NOMBRES_ORDEN):
         orden = ORDENES[orden_txt]
@@ -168,9 +168,9 @@ def seleccionar_margen_milp(ev, prods):
 
 def mejor_sa_con_margen(ctx, ev, T, orden_nombre, margen, lam):
     """
-    Recocido con ventana estrechada: 30 semillas de evaluación. Conserva las corridas
-    factibles para la ventana nominal y para la estrechada, y devuelve la de mayor VS
-    (desempate: menor semilla). None si ninguna cumple.
+    Recocido con la ventana estrechada y las 30 semillas de evaluación. Se queda con las
+    corridas factibles tanto para la ventana nominal como para la estrechada y devuelve la
+    de mayor VS (si empatan, la de menor semilla). Devuelve None si ninguna cumple.
     """
     corridas = []
     ctx.margen = margen
@@ -190,7 +190,7 @@ def mejor_sa_con_margen(ctx, ev, T, orden_nombre, margen, lam):
 
 
 def seleccionar_margen_sa(ctx, ev, prods, lam):
-    """Márgenes de menor a mayor para el recocido; se detiene en el primero con P_min ≥ OBJETIVO_P."""
+    """Prueba los márgenes de menor a mayor con el recocido y para en el primero con P_min ≥ OBJETIVO_P."""
     filas = []
     for idx_orden, orden_txt in enumerate(NOMBRES_ORDEN):
         for T in T_VALORES:
@@ -231,7 +231,7 @@ def seleccionar_margen_sa(ctx, ev, prods, lam):
 
 
 def evaluar_robustas(ev, prods, seleccion):
-    """Evalúa con ruido las soluciones elegidas (semillas de reporte, ventana nominal)."""
+    """Evalúa con ruido las soluciones elegidas (semillas de reporte y ventana nominal)."""
     elegidos = seleccion[seleccion["elegido"] == True]   # noqa: E712 (columna booleana)
     filas = []
     for _, r in elegidos.iterrows():
@@ -249,7 +249,7 @@ def evaluar_robustas(ev, prods, seleccion):
 
 
 def graficar_prob_vs_margen(sel_milp, ruta):
-    """Probabilidad mínima frente al margen, por T, para los dos órdenes (solución exacta)."""
+    """Grafica la probabilidad mínima contra el margen, una línea por T, para los dos órdenes (solución exacta)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -273,8 +273,8 @@ def graficar_prob_vs_margen(sel_milp, ruta):
 
 def graficar_wpi_nominal_vs_robusta(prods, ev, seleccion, res_T, ruta):
     """
-    Histograma del WPI simulado (σ = 10 %, ρ = 0.5) de la solución exacta nominal y de la
-    solución elegida con margen, para orden R>V>VS y T = 4.
+    Histograma del WPI simulado (σ = 10 %, ρ = 0.5) de la solución exacta sin margen y de la
+    elegida con margen, para el orden R>V>VS y T = 4.
     """
     import matplotlib
     matplotlib.use("Agg")

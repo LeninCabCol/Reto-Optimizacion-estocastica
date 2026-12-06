@@ -1,14 +1,14 @@
 """
-Construye app/datos/datos.js a partir de la tabla agregada por escenario y de los
-resultados precalculados del repositorio.
+Construye app/datos/datos.js con la tabla agregada por escenario y los resultados
+precalculados del repositorio.
 
-Lee solo:
+Lee únicamente:
   data/processed/escenarios_agregados.csv
   results/sa_calibracion_lambda.csv, cascada_exacta.csv, factibilidad_ventana.csv,
   wpi_extremos.csv, comparacion_metodos.csv
   app/datos/exacto_rejilla.csv (generado por app/tools/precalcular_exacto.py)
 
-No lee data/raw/. El archivo generado se carga con <script> (funciona con file://).
+No lee data/raw/. El archivo generado se carga con <script>, así que funciona abriendo la página desde file://.
 
 Ejecución (desde la raíz del repositorio):
   PYTHONDONTWRITEBYTECODE=1 python app/tools/construir_datos.py
@@ -25,7 +25,7 @@ RESULTADOS = RAIZ / "results"
 REJILLA = RAIZ / "app" / "datos" / "exacto_rejilla.csv"
 SALIDA = RAIZ / "app" / "datos" / "datos.js"
 
-# Valores de aceptación (mismos que src/data.py)
+# Cifras que debe reproducir la base (las mismas de src/data.py)
 ACEPTACION = {"R0": 1490099691.33, "V0": 12700427.83, "VS0": 0.60212}
 
 
@@ -38,12 +38,12 @@ def redondear(x, n=12):
 
 
 def construir_grupos(esc):
-    """Una entrada por grupo, en orden canónico (columna g)."""
+    """Una entrada por grupo, en el orden de la columna g."""
     grupos = []
     for g, df in esc.groupby("g", sort=True):
         df = df.sort_values("escenario")
         es_base = df["es_base"].astype(bool).tolist()
-        base = es_base.index(True)  # primer escenario sin cambio de precio (inicio del recocido)
+        base = es_base.index(True)  # primer escenario sin cambio de precio; de aquí arranca el recocido
         grupos.append({
             "g": int(g),
             "territorio": str(df["territorio"].iloc[0]),
@@ -62,7 +62,7 @@ def construir_grupos(esc):
 
 
 def sin_nan(obj):
-    """Sustituye NaN por None (null en JSON) de forma recursiva."""
+    """Cambia los NaN por None (null en JSON), también dentro de listas y diccionarios."""
     if isinstance(obj, dict):
         return {k: sin_nan(v) for k, v in obj.items()}
     if isinstance(obj, list):
@@ -75,7 +75,7 @@ def sin_nan(obj):
 def main():
     esc = pd.read_csv(PROCESADOS)
     grupos = construir_grupos(esc)
-    # RM0 por grupo: RM0_g de la tabla (R0_g / VS0_g), igual que src/data.py
+    # RM0 sale de la columna RM0_g de la tabla (R0_g / VS0_g), igual que en src/data.py
     rm0 = esc.drop_duplicates("g").sort_values("g")["RM0_g"].sum()
     R0 = float(esc.drop_duplicates("g")["R0_g"].sum())
     V0 = float(esc.drop_duplicates("g")["V0_g"].sum())
@@ -84,14 +84,14 @@ def main():
             or abs(VS0 - ACEPTACION["VS0"]) > 5e-6:
         raise SystemExit(f"Base no reproduce la aceptación: R0={R0} V0={V0} VS0={VS0}")
 
-    # Parámetro λ: mismo criterio que src/sa.py (factibilidad, luego error de VS)
+    # λ con el mismo criterio de src/sa.py: primero la factibilidad y luego el error de VS
     cal = pd.read_csv(RESULTADOS / "sa_calibracion_lambda.csv")
     elegido = cal.sort_values(["tasa_factible", "error_abs_VS_medio"],
                               ascending=[False, True]).iloc[0]
     lam = {"multiplicador": float(elegido["multiplicador"]), "valor": float(elegido["lam"]),
            "tabla": cal.to_dict(orient="records")}
 
-    # Cascada exacta (orden, θ, T)
+    # Cascada exacta, por (orden, θ, T)
     ce = pd.read_csv(RESULTADOS / "cascada_exacta.csv")
     exacta = []
     for r in ce.itertuples(index=False):
@@ -103,7 +103,7 @@ def main():
             "tiempo_s": float(r.tiempo_s),
         })
 
-    # Factibilidad (incluye T = 6, 7 y las distancias de 7.5 y 8)
+    # Factibilidad (con T = 6 y 7, y las distancias de 7.5 y 8)
     fv = pd.read_csv(RESULTADOS / "factibilidad_ventana.csv")
     factibilidad = [{
         "T": float(r.T_pp), "factible": bool(r.factible), "WPI": redondear(r.WPI_obtenido),
@@ -117,10 +117,10 @@ def main():
     wpi_max = {"WPI": redondear(fila_max["WPI_pp"]), "ids": ids_a_lista(fila_max["escenarios_ids"])}
 
     comp = pd.read_csv(RESULTADOS / "comparacion_metodos.csv")
-    comp = comp[~comp["metodo"].str.contains("genétic", case=False)]   # fuera de la interfaz
+    comp = comp[~comp["metodo"].str.contains("genétic", case=False)]   # el genético no va en la interfaz
     comparacion = comp.where(pd.notna(comp), None).to_dict(orient="records")
 
-    # Rejilla exacta: cascada MILP con θ = 10 % para T = 0.0 a 7.2 en pasos de 0.1 (ambos órdenes)
+    # Rejilla exacta: cascada MILP con θ = 10 % para T de 0.0 a 7.2 en pasos de 0.1, en los dos órdenes
     rej = pd.read_csv(REJILLA)
     rej_cols = ["orden", "decimas", "WPI", "R", "V", "VS", "estado", "ids"]
     rej_filas = []

@@ -1,5 +1,5 @@
 /*
- * Interfaz: entrada del WPI objetivo con tope, cálculo del recocido en el navegador, regla de
+ * Interfaz: campo del WPI objetivo con su tope, recocido que corre en el navegador, regla de
  * WPI, comparación (situación base, recocido y exacto precalculado), fichas de territorios y
  * descarga del vector de escenarios.
  */
@@ -19,7 +19,7 @@
   const MOVIMIENTO_REDUCIDO = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const NOMBRE_INDICADOR = { R: "Revenue", V: "Volume", VS: "Value Share" };
 
-  // Rejilla exacta (theta 10 %, T = 0.0 a 7.2 en pasos de 0.1): filas como objetos
+  // Rejilla exacta (θ = 10 %, T de 0.0 a 7.2 en pasos de 0.1), con cada fila convertida en objeto
   const REJILLA = D.rejilla.filas.map((f) => Object.fromEntries(D.rejilla.cols.map((c, i) => [c, f[i]])));
 
   const estado = {
@@ -47,11 +47,11 @@
 
   const territorios = [...new Set(D.grupos.map((g) => g.territorio))].sort();
 
-  // ---------------------------------------------------------------- Entrada del WPI
+  // Entrada del WPI
   const MSG_TOPE = `El máximo alcanzable con los datos es ${fmtT(TOPE)} %. Escribe un valor entre 0 y ${fmtT(TOPE)}.`;
   const MSG_FORMATO = `Escribe un número entre 0 y ${fmtT(TOPE)}, con punto o coma (por ejemplo, 4.2).`;
 
-  // Devuelve { ok, valor } o { ok: false, motivo: "formato" | "tope" }. No corrige el valor.
+  // Devuelve { ok, valor } o { ok: false, motivo: "formato" | "tope" }. No arregla el valor que se escribió.
   function parsearWpi(texto) {
     const s = String(texto).trim().replace(",", ".");
     if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return { ok: false, motivo: "formato" };
@@ -61,7 +61,7 @@
     return { ok: true, valor: v };
   }
 
-  // Valida el campo, muestra u oculta el mensaje y habilita o deshabilita el botón.
+  // Revisa el campo, muestra u oculta el mensaje y activa o desactiva el botón.
   function validarCampo() {
     const input = $("wpi");
     const r = parsearWpi(input.value);
@@ -75,12 +75,12 @@
     return $("wpi").getAttribute("aria-invalid") === "true";
   }
 
-  // ---------------------------------------------------------------- Referencias
+  // Referencias
   function esMultiploDeDecima(T) {
     return Math.abs(T * 10 - Math.round(T * 10)) < 1e-9;
   }
 
-  // Referencia exacta del WPI T con la θ y el orden actuales. Nunca se interpola.
+  // Referencia exacta para el WPI T con la θ y el orden actuales. Nunca se interpola.
   function referenciaExacta(T) {
     if (estado.theta === THETA_REF && esMultiploDeDecima(T)) {
       const decimas = Math.round(T * 10);
@@ -96,7 +96,7 @@
     return null;
   }
 
-  // Solución de WPI máximo (referencia cuando el recocido no encuentra solución factible).
+  // Solución de WPI máximo; se usa de referencia cuando el recocido no encuentra solución factible.
   function referenciaMaximo(T, titulo, texto) {
     const x = M.xDesdeIds(D.wpi_max.ids);
     const v = M.evaluar(x);
@@ -108,7 +108,7 @@
     };
   }
 
-  // ---------------------------------------------------------------- Cálculo
+  // Cálculo
   function resultadoDesdeCorrida(r) {
     if (!r.x) return null;
     return {
@@ -174,7 +174,7 @@
     render();
   }
 
-  // Cambio de un control que no es el WPI (orden, θ, semilla, modo): recalcula con el WPI vigente.
+  // Se cambió un control que no es el WPI (orden, θ, semilla, modo): se recalcula con el WPI que ya estaba.
   function cambioControl() {
     estado.ocupado = false;
     ocultarProgreso();
@@ -190,7 +190,7 @@
     render();
   }
 
-  // Calcula para un WPI objetivo válido (botón o Enter).
+  // Calcula con un WPI objetivo válido (botón o Enter).
   function calcularCon(T) {
     estado.T = T;
     estado.corridas = null;
@@ -203,7 +203,7 @@
     render();
   }
 
-  // ---------------------------------------------------------------- Render de controles
+  // Render de controles
   function marcarOrden() {
     for (const b of $("orden").querySelectorAll("button")) {
       const on = b.dataset.orden === estado.orden;
@@ -212,7 +212,7 @@
     }
   }
 
-  // Navegación con flechas para grupos de radio
+  // Moverse con las flechas dentro de un grupo de radio
   function navegarRadios(contenedor, elegir) {
     contenedor.addEventListener("keydown", (ev) => {
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(ev.key)) return;
@@ -227,7 +227,7 @@
     });
   }
 
-  // ---------------------------------------------------------------- Regla
+  // Regla
   function construirTics() {
     const cont = $("tics");
     for (let k = 0; k <= ESCALA_MAX; k++) {
@@ -256,7 +256,7 @@
       (wpi === null || wpi === undefined ? "Sin valor obtenido." : `Valor obtenido ${nf(2).format(wpi)} por ciento.`));
   }
 
-  // ---------------------------------------------------------------- Animación de número
+  // Animación de número
   function animarTexto(el, texto, valor) {
     if (MOVIMIENTO_REDUCIDO || valor === null || valor === undefined || isNaN(valor)) {
       el.textContent = texto;
@@ -275,7 +275,7 @@
     requestAnimationFrame(paso);
   }
 
-  // ---------------------------------------------------------------- Colores de territorios
+  // Colores de territorios
   const FRIO = [47, 111, 115];
   const CALIDO = [233, 196, 106];
   const SENAL = [228, 87, 46];
@@ -317,7 +317,7 @@
       valor.className = "valor";
       if (wpis) {
         const w = wpis[t];
-        // El color va en la franja superior de la ficha; el texto siempre sobre el papel (≥ 4.5:1).
+        // El color va en la franja de arriba de la ficha y el texto queda siempre sobre el papel (≥ 4.5:1).
         const c = rampa(w / MAXIMO_REAL);
         b.style.setProperty("--c", `rgb(${c.join(",")})`);
         valor.textContent = nf(2).format(w) + " %";
@@ -336,7 +336,7 @@
     }
   }
 
-  // Filas de grupos del territorio o de todos (mismas columnas)
+  // Filas de los grupos de un territorio o de todos (con las mismas columnas)
   function filaGrupo(g, x) {
     const grupo = D.grupos[g];
     const k = x[g] - M.filas[g][0];
@@ -350,7 +350,7 @@
     };
   }
 
-  // Celdas de un grupo con etiquetas para la vista apilada (móvil). Las columnas siguen en el DOM.
+  // Celdas de un grupo, con etiquetas para la vista apilada del celular. Las columnas siguen en el DOM.
   function celdasGrupo(f) {
     return `<td role="cell" data-etiqueta="Escenario">${f.escenario}${f.esBase ? ' <span class="procedencia">sin cambio de precio</span>' : ""}</td>`
       + `<td role="cell" class="num" data-etiqueta="WPI del grupo">${nf(2).format(f.wpiG)} %</td>`
@@ -427,7 +427,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- Comparación
+  // Comparación
   function celdaValores(R, V, VS, WPI) {
     return {
       R: `${millones(R)} <span class="procedencia">${pct(R / M.R0)}</span>`,
@@ -506,7 +506,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- Progreso
+  // Progreso
   function mostrarProgreso(i, n) {
     $("progreso").hidden = false;
     $("barra-avance").style.width = (100 * i) / n + "%";
@@ -519,8 +519,8 @@
     $("progreso").hidden = true;
   }
 
-  // ---------------------------------------------------------------- Render principal
-  // Resultado activo. En modo de 30 semillas, si ninguna es factible, la referencia de WPI máximo.
+  // Render principal
+  // Resultado activo. Con 30 semillas, si ninguna es factible, se muestra la referencia de WPI máximo.
   function resultadoActivo() {
     if (estado.modo === "treinta") {
       if (!estado.corridas) return null;
@@ -533,7 +533,7 @@
     return estado.una;
   }
 
-  // Rótulo y nota del campo: el resultado mostrado siempre dice a qué WPI corresponde.
+  // Rótulo y nota del campo: el resultado siempre dice a qué WPI corresponde.
   function actualizarEntrada() {
     const T = estado.T;
     const res = resultadoActivo();
@@ -556,7 +556,7 @@
     $("btn-30").hidden = estado.modo !== "treinta";
     $("btn-30").disabled = estado.ocupado;
 
-    // Aviso de corrida sin solución factible (con la referencia de WPI máximo)
+    // Aviso de que la corrida no encontró solución factible (con la referencia de WPI máximo)
     const avisoEl = $("aviso");
     if (res && res.referencia) {
       avisoEl.hidden = false;
@@ -644,7 +644,7 @@
     }
   }
 
-  // Frase honesta sobre la solución mostrada: el Volume puede bajar y el Value Share casi no varía.
+  // Texto que aclara lo que se ve en la solución: el Volume puede bajar y el Value Share casi no cambia.
   function textoHonesto(res) {
     if (!res || res.referencia) return "";
     const dV = res.V / M.V0 - 1;
@@ -662,7 +662,7 @@
       + `λ = ${nf(6).format(LAM)} (calibrado; multiplicador ${D.lambda.multiplicador}). Datos: escenarios_agregados.csv.`;
   }
 
-  // ---------------------------------------------------------------- Descarga
+  // Descarga
   function descargarCsv() {
     const res = resultadoActivo();
     if (!res || !res.ids || res.referencia) return;
@@ -681,7 +681,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  // ---------------------------------------------------------------- Arranque
+  // Arranque
   function leerSemilla() {
     const v = Math.floor(Number($("semilla").value));
     if (!Number.isFinite(v) || v < 0 || v > 99999) {
@@ -758,7 +758,7 @@
     calcularCon(T_INICIAL);
   }
 
-  // Export mínimo para depuración desde la consola
+  // Se exponen algunas funciones para poder depurar desde la consola
   window.Interfaz = { estado, referenciaExacta, parsearWpi, pieProcedencia };
 
   if (document.readyState === "loading") {

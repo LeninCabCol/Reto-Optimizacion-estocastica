@@ -1,17 +1,17 @@
 """
-Calcula la cascada jerárquica exacta (MILP, θ = 10 %) para una rejilla de WPI objetivo
-T = 0.0, 0.1, ..., 7.2 y ambos órdenes de prioridad (R>V>VS y V>R>VS).
+Calcula la cascada jerárquica exacta (MILP, θ = 10 %) en una rejilla de WPI objetivo,
+T = 0.0, 0.1, ..., 7.2, y con los dos órdenes de prioridad (R>V>VS y V>R>VS).
 
-Usa la misma función `cascada` de src/exacto.py (sin modificarla) y la misma tabla
-agregada por escenario (data/processed/escenarios_agregados.csv) que usa la aplicación.
-No lee data/raw/ ni escribe en src/ ni en results/.
+Usa la función `cascada` de src/exacto.py tal cual y la misma tabla agregada por escenario
+(data/processed/escenarios_agregados.csv) que usa la aplicación. No lee data/raw/ ni
+escribe en src/ ni en results/.
 
 Salida: app/datos/exacto_rejilla.csv (una fila por orden y T).
-Avance: app/datos/exacto_rejilla_parcial.jsonl (se borra al terminar). Si el proceso se
-interrumpe, al volver a correrlo continúa con las cascadas que faltan.
+Avance: app/datos/exacto_rejilla_parcial.jsonl, que se borra al terminar. Si el proceso se
+interrumpe, al volver a correrlo sigue con las cascadas que faltan.
 
-Validación: para T = 0 a 5 y θ = 10 % compara con results/cascada_exacta.csv
-(error relativo máximo reportado al final).
+Validación: con T de 0 a 5 y θ = 10 % compara contra results/cascada_exacta.csv y al final
+reporta el error relativo máximo.
 
 Ejecución (desde la raíz del repositorio):
   PYTHONDONTWRITEBYTECODE=1 python app/tools/precalcular_exacto.py
@@ -47,7 +47,7 @@ _ev = None
 
 
 def _iniciar_trabajador():
-    """Carga la tabla de escenarios una vez por proceso."""
+    """Carga la tabla de escenarios una sola vez en cada proceso."""
     global _ev
     sys.dont_write_bytecode = True
     from evaluate import Evaluador
@@ -55,7 +55,7 @@ def _iniciar_trabajador():
 
 
 def _tarea(par):
-    """Corre la cascada exacta para un (orden, T) y devuelve una fila."""
+    """Corre la cascada exacta de un (orden, T) y devuelve una fila."""
     import exacto
     orden, T = par
     etiqueta = ">".join(orden)

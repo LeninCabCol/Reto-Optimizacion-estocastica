@@ -6,14 +6,15 @@ Modelo de ruido para una solución x (un escenario por grupo territorio–catego
     ε_i = √ρ · z_g(i) + √(1−ρ) · e_i        z_g, e_i ~ N(0, 1) independientes
     q̃_i = q_i · (1 + σ · ε_i)               (normal con media q_i y desviación σ·q_i, sin truncar)
 
-La correlación entre productos del mismo grupo es ρ y entre grupos distintos es 0.
-Precios, value_share_* y vtm_* no tienen ruido. Revenue y Volume son lineales en el
-volumen, así que con ruido de media cero su valor esperado es igual al determinista; el
-ruido aporta dispersión y probabilidad de cumplir la ventana del WPI. El WPI y el Value
-Share son cocientes: su media difiere ligeramente de la determinista (se reporta el sesgo).
+Entre productos del mismo grupo la correlación es ρ; entre grupos distintos es 0. Los
+precios, value_share_* y vtm_* no llevan ruido. Revenue y Volume son lineales en el
+volumen, así que con ruido de media cero su valor esperado es el mismo que sin ruido. Lo
+que aporta el ruido es dispersión y la probabilidad de cumplir la ventana del WPI. El WPI
+y el Value Share son cocientes, y su media sí se aleja un poco de la determinista (se
+reporta ese sesgo).
 
-Value Share: la variante principal mantiene fijo el valor de VS de cada grupo (VS_g); la
-variante de sensibilidad mantiene fijo el mercado estimado RM (no se mueve con el ruido).
+Value Share: la variante principal deja fijo el VS de cada grupo (VS_g); la variante de
+sensibilidad deja fijo el mercado estimado RM, que no se mueve con el ruido.
 
 Ejecución: python src/montecarlo.py
 Escribe results/mc_ruido_ancla_sigma.csv y results/mc_ruido_soluciones.csv.
@@ -34,12 +35,12 @@ RUTA_RESULTADOS = RAIZ / "results"
 
 SEMILLA_RUIDO = 20261129
 N_SIM = 100_000                 # simulaciones por (solución, configuración)
-TAMANO_BLOQUE = 10_000          # tamaño de bloque en memoria (cambia la secuencia aleatoria; no modificar)
+TAMANO_BLOQUE = 10_000          # simulaciones por bloque; cambiarlo altera la secuencia aleatoria, así que no se toca
 SIGMAS = [0.05, 0.10]
 RHOS = [0.0, 0.5, 1.0]
 CONFIGURACIONES = [(s, r) for s in SIGMAS for r in RHOS]
 PERCENTILES = [5, 50, 95]
-TIPO_EVALUACION, TIPO_SELECCION, TIPO_VERIFICACION = 0, 1, 2   # familias de semillas independientes
+TIPO_EVALUACION, TIPO_SELECCION, TIPO_VERIFICACION = 0, 1, 2   # familias de semillas independientes entre sí
 
 METRICAS_RESUMEN = ["R_sobre_R0", "V_sobre_V0", "VS", "VS_mercado_fijo", "WPI_pp"]
 ESTADISTICOS = ["media", "desv", "p5", "p50", "p95"]
@@ -59,8 +60,8 @@ SolucionProductos = namedtuple(
 
 class Productos:
     """
-    Filas producto × escenario de Resultados de Optimizacion.csv, con índices por
-    (grupo, escenario) para armar una solución como concatenación de bloques.
+    Filas producto × escenario de Resultados de Optimizacion.csv, con un índice por
+    (grupo, escenario) para armar una solución juntando bloques.
     """
 
     def __init__(self, resultados, esc):
@@ -79,8 +80,8 @@ class Productos:
 
     def solucion(self, ids):
         """
-        ids: lista de IDs de escenario, uno por grupo, en orden canónico.
-        Devuelve los vectores por producto de la solución y sus agregados deterministas.
+        ids: lista de IDs de escenario, uno por grupo y en el orden de los grupos.
+        Devuelve los vectores por producto de la solución y sus totales sin ruido.
         """
         ids = list(ids)
         if len(ids) != self.G:
@@ -104,21 +105,21 @@ class Productos:
 
 
 def generador(tipo, id_solucion, id_config):
-    """Generador independiente para cada (familia, solución, configuración)."""
+    """Generador aleatorio propio de cada (familia, solución, configuración)."""
     return np.random.default_rng(
         np.random.SeedSequence([SEMILLA_RUIDO, tipo, id_solucion, id_config]))
 
 
 def semilla_texto(tipo, id_solucion, id_config):
-    """Identificador de la semilla, para registrarlo en los CSV."""
+    """Texto que identifica la semilla, para anotarlo en los CSV."""
     return f"{SEMILLA_RUIDO}-{tipo}-{id_solucion}-{id_config}"
 
 
 def generar_epsilon(grupo, rho, m, rng):
     """
-    Ruido estándar por producto, matriz (m, n_productos). Primero se generan los
-    términos de grupo z (m, G) y después los idiosincráticos e (m, n); este orden forma
-    parte de la semilla.
+    Ruido estándar por producto, en una matriz (m, n_productos). Primero se generan los
+    términos de grupo z (m, G) y luego los propios de cada producto e (m, n). Ese orden
+    cuenta como parte de la semilla.
     """
     G = int(grupo.max()) + 1
     z = rng.standard_normal((m, G))
@@ -127,7 +128,7 @@ def generar_epsilon(grupo, rho, m, rng):
 
 
 def indicadores_con_ruido(sol, sigma, eps):
-    """Indicadores del portafolio para cada fila de eps (cada fila es una simulación)."""
+    """Indicadores del portafolio para cada fila de eps (una fila, una simulación)."""
     f = 1.0 + sigma * eps
     qt = sol.q * f
     ing = sol.p * qt
@@ -147,9 +148,9 @@ def indicadores_con_ruido(sol, sigma, eps):
 
 def simular(sol, sigma, rho, rng, n=N_SIM, bloque=TAMANO_BLOQUE):
     """
-    n simulaciones del ruido en bloques. Devuelve arreglos (n,) de R, V, WPI, VS,
-    VS_mercado_fijo y factor_min (el mínimo del factor 1 + σε en cada simulación), además
-    de sigma y rho (necesarios para las cifras analíticas).
+    Hace n simulaciones del ruido, por bloques. Devuelve arreglos (n,) de R, V, WPI, VS,
+    VS_mercado_fijo y factor_min (el mínimo de 1 + σε en cada simulación), y también
+    sigma y rho, que hacen falta para las cifras analíticas.
     """
     claves = ["R", "V", "WPI", "VS", "VS_mercado_fijo", "factor_min"]
     partes = {k: [] for k in claves}
@@ -169,7 +170,7 @@ def simular(sol, sigma, rho, rng, n=N_SIM, bloque=TAMANO_BLOQUE):
 
 def momentos_analiticos(sol, sigma, rho):
     """
-    Desviaciones analíticas (aproximación de primer orden para el WPI):
+    Desviaciones analíticas (para el WPI, aproximación de primer orden):
       Var(R̃) = σ²[(1−ρ) Σ w_i² + ρ Σ_g A_g(w)²],   w_i = p_i q_i
       Var(Ṽ) = σ²[(1−ρ) Σ q_i² + ρ Σ_g A_g(q)²]
       sd(WPĨ) = (100/R)·σ·√((1−ρ) Σ u_i² + ρ Σ_g A_g(u)²),   u_i = (δ_i − num/R)·w_i
@@ -196,7 +197,7 @@ def prob_factible_analitica(wpi_det_pp, sd_wpi_pp, T):
 
 
 def prob_ventana(wpi, T):
-    """Fracciones de simulaciones en [T, T+1], debajo de T y arriba de T+1."""
+    """Fracción de simulaciones dentro de [T, T+1], por debajo de T y por encima de T+1."""
     p_factible = float(np.mean((wpi >= T) & (wpi <= T + 1)))
     p_bajo = float(np.mean(wpi < T))
     p_sobre = float(np.mean(wpi > T + 1))
@@ -205,9 +206,9 @@ def prob_ventana(wpi, T):
 
 def resumir(sim, sol, ev, T):
     """
-    Resumen de una simulación: media, desviación (ddof = 1) y percentiles P5/P50/P95 de
-    R/R0, V/V0, VS, VS con mercado fijo y WPI; probabilidad de la ventana nominal [T, T+1]
-    con su IC de Wilson, y cifras analíticas para verificación.
+    Resume una simulación: media, desviación (ddof = 1) y percentiles P5/P50/P95 de R/R0,
+    V/V0, VS, VS con mercado fijo y WPI; la probabilidad de caer en la ventana [T, T+1] con
+    su intervalo de Wilson, y las cifras analíticas para comparar.
     """
     n = len(sim["R"])
     metricas = {
@@ -247,8 +248,8 @@ def resumir(sim, sol, ev, T):
 
 def evaluar_solucion(ev, prods, ids, T, meta, tipo, id_solucion):
     """
-    Evalúa una solución con las seis configuraciones de ruido. Devuelve una lista de
-    diccionarios (una fila por configuración). meta: orden, metodo, semilla_sa, margen_pp.
+    Evalúa una solución con las seis configuraciones de ruido y devuelve una lista de
+    diccionarios, uno por configuración. meta: orden, metodo, semilla_sa, margen_pp.
     """
     sol = prods.solucion(ids)
     det = ev.evaluar(ev.desde_ids(ids))
@@ -278,7 +279,7 @@ def evaluar_solucion(ev, prods, ids, T, meta, tipo, id_solucion):
 
 
 def tabla_soluciones(filas):
-    """DataFrame con el orden fijo de columnas y enteros sin decimales."""
+    """Arma el DataFrame con las columnas en orden fijo y los enteros sin decimales."""
     df = pd.DataFrame(filas)[COLUMNAS_SOLUCIONES]
     for c in COLUMNAS_ENTERAS:
         df[c] = df[c].astype("Int64")
@@ -288,7 +289,7 @@ def tabla_soluciones(filas):
 def ancla_sigma(resultados):
     """
     Cambio relativo del volumen en las filas con aumento de precio (precio_simulado/precio_base − 1 > 1e-9).
-    Sirve para ubicar el orden de magnitud de σ en los datos.
+    Da una idea del orden de magnitud de σ en los datos.
     """
     aumento = resultados[(resultados["precio_simulado"] / resultados["precio_base"] - 1) > 1e-9]
     cambio = aumento["volumen_opt"] / aumento["volumen_base"] - 1

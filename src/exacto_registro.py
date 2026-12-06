@@ -1,19 +1,19 @@
 """
 Cascada exacta (MILP) con registro completo de cada nivel.
 
-Reproduce la lógica de `exacto.cascada` pero SIN caché entre cascadas (el tiempo de cada
-cascada incluye su nivel 1) y conservando la información del solver en cada MILP:
-estado de HiGHS, tiempo, brecha, cota dual, número de variables y de restricciones
-efectivas, y el valor del nivel. `exacto.py` no se modifica; se importan sus funciones.
+Hace lo mismo que `exacto.cascada`, pero sin caché entre cascadas (el tiempo de cada una
+incluye su nivel 1) y guardando lo que informa el solver en cada MILP: estado de HiGHS,
+tiempo, brecha, cota dual, número de variables y de restricciones efectivas, y el valor
+del nivel. Importa las funciones de `exacto.py` sin modificarlas.
 
 Salidas:
   results/exp_exacto_registro.csv : una fila por MILP (nivel 1, nivel 2 y cada iteración de
                                     Dinkelbach del nivel 3).
   results/exp_exacto_cascada.csv  : una fila por cascada, con la solución final y sus cifras,
-                                    el tiempo total y los conteos de productos/categorías
-                                    afectados por la recomendación.
+                                    el tiempo total y cuántos productos y categorías cambia
+                                    la recomendación.
 
-Los tiempos se miden de uno en uno (un proceso), en esta computadora.
+Los tiempos se miden de uno en uno, en esta computadora.
 
 Ejecución: python src/exacto_registro.py
 """
@@ -33,17 +33,17 @@ RUTA_RESULTADOS = RAIZ / "results"
 THETA = 0.10
 ORDENES = [("R", "V", "VS"), ("V", "R", "VS")]
 T_VALORES = [0, 1, 2, 3, 4, 5, 6, 6.5, 7, 7.2]
-T_INFACTIBLES = [7.5, 8]          # solo para registrar que el nivel 1 es infactible
+T_INFACTIBLES = [7.5, 8]          # solo para dejar registrado que el nivel 1 es infactible
 TOL_CAMBIO = 1e-9
 
 
 def resolver_nivel(ev, T, objetivo, minimos, nivel, orden, filas):
-    """Un MILP de la cascada; anota su fila en `filas` y devuelve (x, info)."""
+    """Resuelve un MILP de la cascada, anota su fila en `filas` y devuelve (x, info)."""
     t0 = time.time()
     try:
         x, info = exacto.milp_optimo(ev, T, T + 1, objetivo, minimos)
         estado = "óptimo" if x is not None else "infactible"
-    except RuntimeError as e:                       # el solver no concluyó
+    except RuntimeError as e:                       # el solver no llegó a una conclusión
         x, info, estado = None, {"status": -1, "tiempo_s": round(time.time() - t0, 3),
                                  "cota_dual_max_millones": None, "brecha_mip": None}, \
             f"no concluyó: {e}"
@@ -62,7 +62,7 @@ def resolver_nivel(ev, T, objetivo, minimos, nivel, orden, filas):
 
 
 def cascada_registrada(ev, T, orden, filas_nivel):
-    """Cascada de tres niveles (sin caché). Devuelve (x final o None, motivo, tiempo total)."""
+    """Cascada de tres niveles, sin caché. Devuelve (x final o None, motivo, tiempo total)."""
     a, b, _ = orden
     base = {"R": ev.R0, "V": ev.V0}
     t0 = time.time()
@@ -82,7 +82,7 @@ def cascada_registrada(ev, T, orden, filas_nivel):
 
     minimos3 = {a: a_tol - exacto.HOLGURA_REL * base[a], b: b_tol - exacto.HOLGURA_REL * base[b]}
     x, lam = x2, exacto.valor(ev, x2, "VS")
-    for it in range(1, exacto.ITER_MAX_DINKELBACH + 1):          # Dinkelbach del nivel 3
+    for it in range(1, exacto.ITER_MAX_DINKELBACH + 1):          # nivel 3 con Dinkelbach
         x_nuevo, _ = resolver_nivel(ev, T, ("VS", lam), minimos3, f"3.{it}", orden, filas_nivel)
         if x_nuevo is None:
             return None, "Dinkelbach infactible o no concluyó", time.time() - t0
@@ -95,7 +95,7 @@ def cascada_registrada(ev, T, orden, filas_nivel):
 
 
 def afectados(ev, prods, x):
-    """Conteos de lo que la recomendación cambia respecto de la situación base."""
+    """Cuenta lo que la recomendación cambia frente a la situación base."""
     ids = ev.a_ids(x)
     sol = prods.solucion(ids)
     cambia = np.abs(sol.delta) > TOL_CAMBIO

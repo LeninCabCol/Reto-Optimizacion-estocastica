@@ -1,34 +1,34 @@
 """
-Resultados preliminares (resumen de la cascada exacta, el recocido y el algoritmo genético).
+Resumen de resultados de la cascada exacta, el recocido y el algoritmo genético.
 
 Produce tres tablas en results/:
 
   1. resultados_por_T.csv
      Para cada orden de prioridad y cada T ∈ {0,…,5} (θ = 10 %): WPI objetivo, vector de
-     escenarios (orden canónico de grupos), WPI obtenido, Revenue, Volume, Value Share, si
-     cumple y la distancia a la ventana. Se muestra el mejor de las 30 semillas del recocido
-     (entre las factibles, la de mayor VS final) y la solución exacta de la cascada.
-     Si ninguna semilla es factible, se indica y se reporta la distancia mínima.
+     escenarios (en el orden de los grupos), WPI obtenido, Revenue, Volume, Value Share, si
+     cumple y la distancia a la ventana. Muestra la mejor de las 30 semillas del recocido
+     (entre las factibles, la de mayor VS final) y la solución exacta de la cascada. Si
+     ninguna semilla es factible, lo dice y reporta la distancia mínima.
 
   2. comparacion_metodos.csv
      Por método (recocido, algoritmo genético base y MILP), orden y T: tasa de factibilidad,
-     gap relativo medio/mínimo/máximo frente al exacto en R, V y VS (solo corridas
-     factibles; gap = (exacto − obtenido)/exacto), tiempo y número de evaluaciones.
-       * Recocido y MILP: se comparan con la cascada exacta del mismo orden y θ = 10 %.
-       * Algoritmo genético (solo maximiza R): se compara con el máximo exacto de R.
+     gap relativo medio, mínimo y máximo frente al exacto en R, V y VS (solo corridas
+     factibles; gap = (exacto − obtenido)/exacto), tiempo y evaluaciones.
+       * Recocido y MILP se comparan con la cascada exacta del mismo orden y θ = 10 %.
+       * El algoritmo genético solo maximiza R, así que se compara con el máximo exacto de R.
 
   3. sensibilidad_theta.csv
      Recocido para θ ∈ {0, 5, 10, 20} %: tasa de factibilidad y gaps medios frente a la
      cascada exacta con el mismo θ.
 
-Ejecución: python src/resultados.py   (requiere los CSV de la cascada exacta, el recocido y el genético)
+Ejecución: python src/resultados.py   (necesita los CSV de la cascada exacta, el recocido y el genético)
 """
 
 import numpy as np
 import pandas as pd
 
 from data import RAIZ, construir_escenarios, leer_csv, valores_base, validar
-from evaluate import Evaluador  # noqa: F401  (se importa para documentar el flujo)
+from evaluate import Evaluador  # noqa: F401  (no se usa aquí; se deja importado)
 
 RUTA_RESULTADOS = RAIZ / "results"
 ORDEN_PRINCIPAL = "R>V>VS"
@@ -37,12 +37,12 @@ THETA_BASE = 10.0
 
 
 def gap(exacto, obtenido):
-    """Gap relativo positivo cuando el método queda por debajo del exacto."""
+    """Gap relativo; es positivo cuando el método queda por debajo del exacto."""
     return (exacto - obtenido) / exacto
 
 
 def resumen_gap(serie):
-    """Medio, mínimo y máximo de una serie de gaps (ignora NaN)."""
+    """Medio, mínimo y máximo de una serie de gaps, sin contar los NaN."""
     s = pd.Series(serie).dropna()
     if s.empty:
         return np.nan, np.nan, np.nan
@@ -50,7 +50,7 @@ def resumen_gap(serie):
 
 
 def tabla_por_T(sa, exacta, base):
-    """Mejor de las 30 semillas por T y orden (θ = 10 %), con la solución exacta al lado."""
+    """La mejor de las 30 semillas por T y orden (θ = 10 %), con la solución exacta al lado."""
     filas = []
     for orden in [ORDEN_PRINCIPAL, ORDEN_COMPARACION]:
         for T in range(6):
@@ -73,8 +73,8 @@ def tabla_por_T(sa, exacta, base):
 
 
 def _fila(orden, T, metodo, r, base, aviso):
-    """Una fila de la tabla por T con valores absolutos y relativos."""
-    # Las corridas del recocido llevan 'cumple'; la cascada exacta lleva 'cumple_ventana'
+    """Una fila de la tabla por T, con valores absolutos y relativos."""
+    # Las corridas del recocido traen 'cumple'; la cascada exacta, 'cumple_ventana'
     cumple = r["cumple"] if "cumple" in r else r["cumple_ventana"]
     return {
         "orden": orden, "T_objetivo_pp": T, "metodo": metodo,
@@ -91,24 +91,24 @@ def _fila(orden, T, metodo, r, base, aviso):
 
 
 def comparacion_metodos(sa, ga, exacta, referencia_R):
-    """Tasa de factibilidad y gaps por método, orden y T."""
+    """Tasa de factibilidad y gaps de cada método, por orden y T."""
     filas = []
     for orden in [ORDEN_PRINCIPAL, ORDEN_COMPARACION]:
         for T in range(6):
-            # ---- Recocido (θ = 10 %) ----
+            # Recocido (θ = 10 %)
             corr = sa[(sa["orden"] == orden) & (sa["theta_pct"] == THETA_BASE) & (sa["T_pp"] == T)]
             e = exacta[(orden, THETA_BASE, T)]
             f = corr[corr["cumple"]]
             filas.append(_fila_metodo("recocido por etapas", orden, T, len(corr), f,
                                       e, corr["evaluaciones"].mean(), corr["tiempo_s"].mean()))
-            # ---- MILP exacto (referencia) ----
+            # MILP exacto (referencia)
             filas.append({"metodo": "MILP exacto", "orden": orden, "T_pp": T,
                           "corridas": 1, "tasa_factible": 1.0,
                           "gap_R_medio": 0.0, "gap_R_min": 0.0, "gap_R_max": 0.0,
                           "gap_V_medio": 0.0, "gap_V_min": 0.0, "gap_V_max": 0.0,
                           "gap_VS_medio": 0.0, "gap_VS_min": 0.0, "gap_VS_max": 0.0,
                           "evaluaciones_medias": np.nan, "tiempo_medio_s": e["tiempo_s"]})
-        # ---- Algoritmo genético base (solo R): comparación contra el máximo exacto de R ----
+        # Algoritmo genético base (solo R), contra el máximo exacto de R
         if orden == ORDEN_PRINCIPAL:
             for T in range(6):
                 g = ga[ga["T_pp"] == T]
@@ -119,7 +119,7 @@ def comparacion_metodos(sa, ga, exacta, referencia_R):
 
 
 def _fila_metodo(nombre, orden, T, n, factibles, exacto_fila, evals_media, tiempo_medio):
-    """Fila de métricas de recocido frente a la cascada exacta del mismo orden y θ."""
+    """Fila de métricas del recocido frente a la cascada exacta del mismo orden y θ."""
     g_R = gap(exacto_fila["R_sobre_R0"], factibles["R_sobre_R0"])
     g_V = gap(exacto_fila["V_sobre_V0"], factibles["V_sobre_V0"])
     g_VS = gap(exacto_fila["VS"], factibles["VS"])
@@ -148,7 +148,7 @@ def _fila_metodo_ga(T, n, factibles, ref):
 
 
 def sensibilidad_theta(sa, exacta):
-    """Recocido para cada θ: tasa de factibilidad y gaps medios frente a la cascada del mismo θ."""
+    """Recocido con cada θ: tasa de factibilidad y gaps medios frente a la cascada del mismo θ."""
     filas = []
     for orden in [ORDEN_PRINCIPAL, ORDEN_COMPARACION]:
         for theta in sorted(sa["theta_pct"].unique()):

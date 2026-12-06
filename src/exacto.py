@@ -1,24 +1,25 @@
 """
-Solución exacta de referencia ("hoja de respuestas"), método jerárquico.
+Solución exacta de referencia (la "hoja de respuestas"), con el método jerárquico.
 
-Resuelve la cascada jerárquica con MILP (HiGHS vía scipy.optimize.milp):
+Resuelve la cascada con MILP (HiGHS, vía scipy.optimize.milp):
 
-  Nivel 1: maximizar el primer indicador  (a)            con la ventana de WPI [T, T+1]
-  Nivel 2: maximizar el segundo indicador (b)            con a(x) ≥ a_tol
-  Nivel 3: maximizar Value Share                          con a(x) ≥ a_tol y b(x) ≥ b_tol
+  Nivel 1: maximizar el primer indicador (a)    con la ventana de WPI [T, T+1]
+  Nivel 2: maximizar el segundo indicador (b)   con a(x) ≥ a_tol
+  Nivel 3: maximizar Value Share                con a(x) ≥ a_tol y b(x) ≥ b_tol
 
   a_tol = a* − θ·|a* − a₀|       (θ = tolerancia; a₀ = valor de la solución base)
 
-Órdenes de prioridad: R>V>VS (principal) y V>R>VS (comparación). Sin ponderaciones.
+Órdenes de prioridad: R>V>VS (el principal) y V>R>VS (para comparar). Sin ponderaciones.
 
-Decisiones de implementación (documentar en el reporte):
-  * mip_rel_gap = 1e-9: el valor por defecto de HiGHS (1e-4) no garantiza optimalidad exacta.
-  * Los términos monetarios se expresan en millones de MXN dentro del MILP (estabilidad numérica).
-  * Los umbrales a_tol y b_tol se relajan con una holgura de 1e-9 relativa a la base, para
-    que la solución del nivel anterior siga siendo factible con θ = 0 (evita falsas
-    infactibilidades por redondeo). La verificación posterior usa los valores exactos.
-  * VS = R/RM es un cociente: se maximiza con Dinkelbach sobre MILPs lineales
-    (maximizar R − λ·RM, λ = VS de la solución actual) hasta que VS deja de mejorar.
+Decisiones de implementación:
+  * mip_rel_gap = 1e-9. Con el valor por defecto de HiGHS (1e-4) no queda garantizada
+    la optimalidad exacta.
+  * Dentro del MILP los montos van en millones de MXN, por estabilidad numérica.
+  * Los umbrales a_tol y b_tol se relajan con una holgura de 1e-9 relativa a la base. Así la
+    solución del nivel anterior sigue siendo factible con θ = 0 y el redondeo no produce
+    falsas infactibilidades. La verificación final usa los valores exactos.
+  * VS = R/RM es un cociente, así que se maximiza con Dinkelbach sobre MILPs lineales
+    (maximizar R − λ·RM, con λ = VS de la solución actual) hasta que VS ya no mejora.
   * Cada solución final se vuelve a evaluar con el evaluador exacto (src/evaluate.py).
 
 Ejecución: python src/exacto.py   (escribe results/cascada_exacta.csv y max_revenue_exacto.csv)
@@ -37,18 +38,18 @@ from evaluate import Evaluador
 RUTA_RESULTADOS = RAIZ / "results"
 
 T_VALORES = [0, 1, 2, 3, 4, 5]                      # WPI objetivo (pp)
-THETAS = [0.0, 0.05, 0.10, 0.20]                    # sensibilidad de θ (θ = 10 % es el caso base)
+THETAS = [0.0, 0.05, 0.10, 0.20]                    # valores de θ para la sensibilidad (el caso base es 10 %)
 ORDENES = [("R", "V", "VS"), ("V", "R", "VS")]      # prioridades de la cascada
 
 ESCALA = 1e6            # términos monetarios en millones de MXN dentro del MILP
 MIP_REL_GAP = 1e-9      # brecha relativa del MILP (optimalidad exacta)
 TIEMPO_LIMITE = 600     # segundos por MILP
-HOLGURA_REL = 1e-9      # holgura relativa de los umbrales (ver docstring)
-TOL_VENTANA_PP = 1e-9   # tolerancia de la ventana en la verificación exacta (pp)
+HOLGURA_REL = 1e-9      # holgura relativa de los umbrales (ver el docstring de arriba)
+TOL_VENTANA_PP = 1e-9   # tolerancia de la ventana al verificar (pp)
 ITER_MAX_DINKELBACH = 100
 
-# Valores de referencia de un cálculo previo: máximo de Revenue exacto por T
-# (R/R0, V/V0, WPI, VS). Se usan solo para comparar, no como entrada.
+# Máximo de Revenue exacto por T según un cálculo anterior (R/R0, V/V0, WPI, VS).
+# Solo sirven para comparar; no entran al cálculo.
 REFERENCIA_MAX_R = {
     0: (1.00975, 0.99630, 0.996, 0.60249),
     1: (1.01524, 0.99133, 2.000, 0.60300),
@@ -59,9 +60,7 @@ REFERENCIA_MAX_R = {
 }
 
 
-# ----------------------------------------------------------------------
 # MILP general de selección (un escenario por grupo)
-# ----------------------------------------------------------------------
 def milp_optimo(ev, L, U, objetivo, minimos=None, limite=None, tolerar_limite=False):
     """
     Maximiza `objetivo` sujeto a:
@@ -72,13 +71,14 @@ def milp_optimo(ev, L, U, objetivo, minimos=None, limite=None, tolerar_limite=Fa
     objetivo: 'R', 'V', o ('VS', λ) para maximizar R − λ·RM (iteración de Dinkelbach).
 
     limite: segundos máximos (por defecto TIEMPO_LIMITE).
-    tolerar_limite: si True, al agotar el tiempo devuelve la mejor solución encontrada
-    (puede ser None) y la cota dual de HiGHS en info. Lo usa la prueba de escala.
-    En la cascada exacta se deja en False: cualquier estado no concluyente lanza error.
+    tolerar_limite: si es True, cuando se acaba el tiempo devuelve la mejor solución
+    que haya encontrado (puede ser None) y la cota dual de HiGHS en info. La usa la
+    prueba de escala. En la cascada exacta se deja en False, y cualquier estado sin
+    conclusión lanza un error.
 
-    Devuelve (x, info): x es un arreglo de filas de la tabla, o None si el solver
+    Devuelve (x, info). x es un arreglo de filas de la tabla, o None si el solver
     declara infactible o no encontró solución. info es un diccionario con el estado,
-    el tiempo y, si HiGHS los reporta, la cota dual y la brecha.
+    el tiempo y, si HiGHS los da, la cota dual y la brecha.
     """
     minimos = minimos or {}
     G, N = ev.G, len(ev.R)
@@ -88,8 +88,8 @@ def milp_optimo(ev, L, U, objetivo, minimos=None, limite=None, tolerar_limite=Fa
     RMm = ev.RM / ESCALA
     idx = np.arange(N)
 
-    # Filas: 0..G-1 = un escenario por grupo; G = ventana inferior; G+1 = ventana
-    # superior; G+2 = cota de Revenue; G+3 = cota de Volume.
+    # Filas de la matriz: 0..G-1 son "un escenario por grupo"; G es el límite inferior de
+    # la ventana; G+1, el superior; G+2, la cota de Revenue y G+3, la de Volume.
     filas = np.concatenate([ev.g, np.full(N, G), np.full(N, G + 1),
                             np.full(N, G + 2), np.full(N, G + 3)])
     cols = np.concatenate([idx, idx, idx, idx, idx])
@@ -121,8 +121,8 @@ def milp_optimo(ev, L, U, objetivo, minimos=None, limite=None, tolerar_limite=Fa
                bounds=Bounds(0, 1),
                options={"time_limit": limite or TIEMPO_LIMITE, "mip_rel_gap": MIP_REL_GAP})
     tiempo = time.time() - t0
-    # Cota dual de HiGHS (minimización de c = −R en millones de MXN), convertida a
-    # cota superior del máximo en millones de MXN para objetivos R o V (scipy ≥ 1.9).
+    # HiGHS minimiza c = −R en millones de MXN, así que su cota dual se invierte para
+    # tener una cota superior del máximo (objetivos R o V; scipy ≥ 1.9).
     cota_dual = getattr(res, "mip_dual_bound", None)
     info = {"status": int(res.status), "tiempo_s": round(tiempo, 3),
             "cota_dual_max_millones": None if cota_dual is None else float(-cota_dual),
@@ -141,11 +141,9 @@ def milp_optimo(ev, L, U, objetivo, minimos=None, limite=None, tolerar_limite=Fa
     return x, info
 
 
-# ----------------------------------------------------------------------
 # Utilidades exactas
-# ----------------------------------------------------------------------
 def valor(ev, x, indicador):
-    """Valor exacto de un indicador ('R', 'V', 'VS' o 'WPI') para la solución x."""
+    """Valor de un indicador ('R', 'V', 'VS' o 'WPI') en la solución x, con el evaluador exacto."""
     return float(ev.evaluar(x)[indicador][0])
 
 
@@ -162,7 +160,7 @@ def umbral(valor_optimo, valor_base, theta):
 def maximizar_vs(ev, T, minimos, x_inicial):
     """
     Maximiza VS(x) con Dinkelbach sobre MILPs lineales.
-    x_inicial debe ser factible para las restricciones (se usa como punto de partida).
+    x_inicial tiene que ser factible; es el punto de partida.
     Devuelve (x, vs, iteraciones).
     """
     x = x_inicial
@@ -172,25 +170,23 @@ def maximizar_vs(ev, T, minimos, x_inicial):
         if x_nuevo is None:
             raise RuntimeError("Dinkelbach de VS: el MILP declara infactible un punto que es factible.")
         vs_nuevo = valor(ev, x_nuevo, "VS")
-        if vs_nuevo <= lam * (1.0 + 1e-12):   # ya no mejora
+        if vs_nuevo <= lam * (1.0 + 1e-12):   # ya no mejora, se termina
             return x, lam, it
         x, lam = x_nuevo, vs_nuevo
     raise RuntimeError("Dinkelbach de VS no convergió.")
 
 
-# ----------------------------------------------------------------------
 # Cascada
-# ----------------------------------------------------------------------
 def cascada(ev, T, orden, theta, cache):
     """
     Corre la cascada para un WPI objetivo T, un orden de prioridad y una θ.
-    `cache` guarda los máximos del primer nivel (no dependen de θ).
+    `cache` guarda los máximos del primer nivel, que no dependen de θ.
     """
     a, b, _ = orden
     base = {"R": ev.R0, "V": ev.V0}
     t0 = time.time()
 
-    # Nivel 1 (depende solo de a y T; se cachea)
+    # Nivel 1: solo depende de a y de T, por eso se guarda en la caché
     if (a, T) not in cache:
         x1, info1 = milp_optimo(ev, T, T + 1, a)
         if x1 is None:
@@ -208,7 +204,7 @@ def cascada(ev, T, orden, theta, cache):
     b_star = valor(ev, x2, b)
     b_tol = umbral(b_star, base[b], theta)
 
-    # Nivel 3: VS con ambas cotas
+    # Nivel 3: VS con las dos cotas
     minimos3 = {a: a_tol - HOLGURA_REL * base[a], b: b_tol - HOLGURA_REL * base[b]}
     x3, vs_final, iters = maximizar_vs(ev, T, minimos3, x2)
 
@@ -237,7 +233,7 @@ def cascada(ev, T, orden, theta, cache):
 
 
 def maximo_nivel1(ev, T, indicador):
-    """Máximo exacto de un indicador bajo la ventana [T, T+1] (nivel 1 de la cascada)."""
+    """Máximo exacto de un indicador con la ventana [T, T+1] (el nivel 1 de la cascada)."""
     x, info = milp_optimo(ev, T, T + 1, indicador)
     return x, valor(ev, x, indicador) if x is not None else None
 
@@ -250,7 +246,7 @@ def main():
     RUTA_RESULTADOS.mkdir(parents=True, exist_ok=True)
     print(f"R0 = {ev.R0:,.2f}  V0 = {ev.V0:,.2f}  VS0 = {ev.VS0:.5f}")
 
-    # ---- Máximo de Revenue por T contra los valores de referencia de un cálculo previo ----
+    # Máximo de Revenue por T, contra los valores del cálculo anterior
     filas_ref = []
     cumple_ref = True
     for T in T_VALORES:
@@ -259,7 +255,7 @@ def main():
         obt = (float(v["R"][0] / ev.R0), float(v["V"][0] / ev.V0),
                float(v["WPI"][0]), float(v["VS"][0]))
         ref = REFERENCIA_MAX_R[T]
-        # Tolerancia relativa 1e-4 en R/R0, V/V0 y VS; WPI se compara en pp con 1e-3
+        # R/R0, V/V0 y VS con tolerancia relativa de 1e-4; el WPI, en pp con 1e-3
         ok = (abs(obt[0] - ref[0]) <= 1e-4 * ref[0] and abs(obt[1] - ref[1]) <= 1e-4 * ref[1]
               and abs(obt[2] - ref[2]) <= 1e-3 and abs(obt[3] - ref[3]) <= 1e-4 * ref[3])
         cumple_ref = cumple_ref and ok
@@ -272,12 +268,12 @@ def main():
               f"WPI={obt[2]:.6f} VS={obt[3]:.5f}  coincide ref={ok}")
     pd.DataFrame(filas_ref).to_csv(RUTA_RESULTADOS / "max_revenue_exacto.csv", index=False)
 
-    # ---- Ejemplo de tolerancia de referencia (T=3): max V con R/R0 ≥ 1.02013 ----
+    # Ejemplo con T=3: máximo V con R/R0 ≥ 1.02013
     x_ej, _ = milp_optimo(ev, 3, 4, "V", {"R": 1.02013 * ev.R0})
     print(f"Ejemplo T=3 (R/R0 ≥ 1.02013): V/V0 = {valor(ev, x_ej, 'V') / ev.V0:.5f} "
           f"(referencia: 0.980)")
 
-    # ---- Cascada: 2 órdenes × 4 θ × 6 T ----
+    # Cascada: 2 órdenes × 4 θ × 6 T
     cache = {}
     filas = []
     for orden in ORDENES:
@@ -292,7 +288,7 @@ def main():
     tabla = pd.DataFrame(filas)
     tabla.to_csv(RUTA_RESULTADOS / "cascada_exacta.csv", index=False)
 
-    # ---- Criterios de aceptación ----
+    # Resumen de las comprobaciones
     print("\nCriterios:")
     print("  Solución dentro de la ventana (exacto, 1e-9 pp):", bool(tabla["cumple_ventana"].all()))
     print("  Umbrales de nivel respetados:", bool(tabla["cumple_a_tol"].all() and tabla["cumple_b_tol"].all()))

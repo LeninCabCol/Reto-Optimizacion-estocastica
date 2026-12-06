@@ -1,6 +1,6 @@
 # Referencias
 
-Formato APA 7. Cada referencia se comprobó el 5 de diciembre de 2026: los DOI se consultaron en Crossref (título, autores, revista, volumen, páginas y año coinciden con los de abajo) y las direcciones web respondieron con código 200.
+Formato APA 7. El 5 de diciembre de 2026 se revisó cada referencia: los DOI se consultaron en Crossref (título, autores, revista, volumen, páginas y año coinciden con lo de abajo) y las direcciones web respondieron con código 200.
 
 Dinkelbach, W. (1967). On nonlinear fractional programming. *Management Science, 13*(7), 492–498. https://doi.org/10.1287/mnsc.13.7.492
 
@@ -22,7 +22,7 @@ Wilson, E. B. (1927). Probable inference, the law of succession, and statistical
 
 ## Notas
 
-- Las referencias de Dinkelbach, Kellerer et al., Kirkpatrick et al., Kleywegt et al., Miettinen, NIST y SciPy son las del Entregable 2, con los enlaces limpios. Se agregaron Huangfu y Hall (el solucionador HiGHS que usa `scipy.optimize.milp`) y Wilson (el intervalo de confianza de una proporción que se usa en las tablas de probabilidad).
-- La versión instalada de SciPy en los experimentos fue 1.15.3 (`results/exp_entorno.csv`); la página de la documentación que se enlaza es la de la versión vigente.
-- Miettinen (1999): el DOI registra la publicación en línea de 1998; se conserva el año 1999 de la edición impresa, como en el Entregable 2.
-- Los datos del socio formador y la guía técnica del reto (Arca Continental, 2026) son documentos internos y confidenciales; no se enlazan.
+- Dinkelbach, Kellerer et al., Kirkpatrick et al., Kleywegt et al., Miettinen, NIST y SciPy ya estaban en el Entregable 2; aquí solo se limpiaron los enlaces. Huangfu y Hall (el solucionador HiGHS que usa `scipy.optimize.milp`) y Wilson (el intervalo de confianza de una proporción, que se usa en las tablas de probabilidad) son nuevas.
+- En los experimentos se usó SciPy 1.15.3 (`results/exp_entorno.csv`); la documentación enlazada es la de la versión vigente.
+- Miettinen (1999): el DOI registra la publicación en línea de 1998. Se dejó el año 1999 de la edición impresa, igual que en el Entregable 2.
+- Los datos del socio formador y la guía técnica del reto (Arca Continental, 2026) son internos y confidenciales, por eso no se enlazan.

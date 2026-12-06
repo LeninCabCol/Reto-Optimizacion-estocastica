@@ -1,12 +1,12 @@
 """
-Verificación de los criterios de aceptación del recocido y de los resultados preliminares.
+Verifica que el recocido y sus resultados cumplan lo esperado.
 
 Comprobaciones:
-  1. Ninguna corrida marcada "cumple" tiene WPI fuera de la ventana [T, T+1] (evaluación exacta).
-  2. Cada vector de escenarios tiene un escenario por grupo, en orden canónico.
-  3. La cascada del recocido nunca supera el máximo exacto de Revenue de su T
-     (el primer indicador de la cascada no puede exceder su óptimo de nivel 1).
-  4. Reproducibilidad: volver a correr tres corridas con la misma semilla da la misma solución.
+  1. Ninguna corrida marcada "cumple" tiene el WPI fuera de la ventana [T, T+1] (evaluación exacta).
+  2. Cada vector de escenarios tiene un escenario por grupo y en el orden correcto.
+  3. La cascada del recocido nunca pasa del máximo exacto de Revenue de su T (el primer
+     indicador de la cascada no puede superar su óptimo del nivel 1).
+  4. Reproducibilidad: al volver a correr tres corridas con la misma semilla sale la misma solución.
 
 Ejecución: python src/verificar_sa.py
 """
@@ -34,7 +34,7 @@ def main():
                              ascending=[False, True]).iloc[0]["lam"])
     ref = pd.read_csv(RUTA_RESULTADOS / "max_revenue_exacto.csv").set_index("T_pp")
 
-    # 1. Factibles dentro de la ventana (evaluación exacta de cada escenario guardado)
+    # 1. Que las factibles estén dentro de la ventana (se vuelve a evaluar cada vector guardado)
     fuera = 0
     for r in corridas.itertuples(index=False):
         if not r.cumple:
@@ -45,20 +45,20 @@ def main():
             fuera += 1
     print(f"1) Corridas marcadas 'cumple' fuera de la ventana: {fuera} (criterio: 0)")
 
-    # 2. Vector canónico: 22 escenarios, uno por grupo, en el orden de los grupos
+    # 2. Que cada vector tenga 22 escenarios, uno por grupo y en el orden de los grupos
     longitudes = corridas["escenarios_ids"].str.split(";").str.len()
     print(f"2) Longitud de cada vector: min {longitudes.min()}, max {longitudes.max()} "
           f"(criterio: {ev.G} en todos)")
 
-    # 3. Ninguna solución factible supera el máximo exacto de Revenue de su T
-    #    (vale para cualquier orden: R(x) ≤ max R en la ventana [T, T+1])
+    # 3. Que ninguna solución factible pase del máximo exacto de Revenue de su T
+    #    (vale con cualquier orden, porque R(x) ≤ max R en la ventana [T, T+1])
     excesos = 0
     for r in corridas.itertuples(index=False):
         tope = ref.loc[r.T_pp, "R_sobre_R0"]
         excesos += int(r.cumple and r.R_sobre_R0 > tope + 1e-9)
     print(f"3) Corridas factibles con R/R0 > máximo exacto de R: {excesos} (criterio: 0)")
 
-    # 4. Reproducibilidad: tres corridas con semillas conocidas
+    # 4. Reproducibilidad con tres corridas de semillas conocidas
     casos = [("R>V>VS", 0.10, 3, 0), ("V>R>VS", 0.20, 0, 7), ("R>V>VS", 0.0, 5, 29)]
     orden_de = {"R>V>VS": sa.ORDENES[0], "V>R>VS": sa.ORDENES[1]}
     coinciden = 0

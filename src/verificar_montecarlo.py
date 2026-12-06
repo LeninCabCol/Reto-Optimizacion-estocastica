@@ -1,14 +1,14 @@
 """
-Verificaciones independientes del ruido en el volumen (A1–A10) y del margen de
-seguridad en la ventana del WPI (B1–B5).
+Verificaciones independientes del ruido en el volumen (A1–A10) y del margen de seguridad
+en la ventana del WPI (B1–B5).
 
 Uso:
   python src/verificar_montecarlo.py ruido    pruebas A1–A10
-  python src/verificar_montecarlo.py margen   pruebas B1–B5 (requiere los CSV del margen)
-  python src/verificar_montecarlo.py          ambas partes, primero ruido y luego margen
+  python src/verificar_montecarlo.py margen   pruebas B1–B5 (necesita los CSV del margen)
+  python src/verificar_montecarlo.py          las dos partes, primero ruido y luego margen
 
-Escribe las filas en results/mc_verificacion.csv. Cada parte reemplaza sus propias
-filas (A* o B*) y conserva las de la otra, así que volver a correrla no duplica filas.
+Escribe las filas en results/mc_verificacion.csv. Cada parte reemplaza sus propias filas
+(A* o B*) y deja las de la otra, así que volver a correrla no duplica nada.
 """
 
 import re
@@ -55,7 +55,7 @@ def ids_de(r):
 
 
 def escribir(prefijo, filas):
-    """Reemplaza las filas del prefijo (A o B) y conserva las demás."""
+    """Reemplaza las filas del prefijo (A o B) y deja las demás como están."""
     RUTA_RESULTADOS.mkdir(parents=True, exist_ok=True)
     if RUTA_VERIFICACION.exists():
         previas = pd.read_csv(RUTA_VERIFICACION, dtype=str, keep_default_na=False)
@@ -70,14 +70,12 @@ def escribir(prefijo, filas):
     tabla.to_csv(RUTA_VERIFICACION, index=False)
 
 
-# ----------------------------------------------------------------------
 # Parte A: ruido en el volumen
-# ----------------------------------------------------------------------
 def calculo_ingenuo(resultados, grupos, ids, eps_fila, sigma):
     """
-    Cálculo producto por producto con pandas, sin Productos ni Evaluador.
-    El orden de las columnas de eps_fila es: grupo (orden canónico), escenario elegido,
-    id_producto ascendente.
+    Cálculo producto por producto con pandas, sin usar Productos ni Evaluador.
+    Las columnas de eps_fila van en este orden: grupo (en el orden de los grupos), escenario
+    elegido e id_producto ascendente.
     """
     R = V = num = RM = 0.0
     col = 0
@@ -108,7 +106,7 @@ def pruebas_ruido():
     filas = []
     print("Pruebas A (ruido en el volumen):")
 
-    # A1: agregados de Productos frente al evaluador
+    # A1: totales de Productos contra los del evaluador
     err = 0.0
     for i, ids, _ in sols:
         sol = prods.solucion(ids)
@@ -121,7 +119,7 @@ def pruebas_ruido():
                       "R, V y WPI de las 24 soluciones", f"{err:.3e}",
                       "error relativo máximo ≤ 1e-9", err <= TOL_REL))
 
-    # A2: con σ = 0 el ruido no mueve nada
+    # A2: con σ = 0 el ruido no cambia nada
     err = 0.0
     for i, ids, _ in sols:
         sol = prods.solucion(ids)
@@ -134,7 +132,7 @@ def pruebas_ruido():
     filas.append(fila("A2", "Con σ = 0 el evaluador con ruido reproduce R, V, WPI y VS deterministas",
                       f"{err:.3e}", "error relativo máximo ≤ 1e-9", err <= TOL_REL))
 
-    # A3: cálculo ingenuo con la misma matriz de ruido
+    # A3: cálculo directo con la misma matriz de ruido
     err = 0.0
     for i in [0, 11, 23]:
         ids = sols[i][1]
@@ -267,7 +265,7 @@ def pruebas_ruido():
                       "media en ±0.02, desviación en 0.98–1.02, corr intra ±0.015 (ρ = 1: ±1e-9), "
                       "corr inter ≤ 0.015", cumple_a9))
 
-    # A10: ningún volumen simulado negativo
+    # A10: que ningún volumen simulado salga negativo
     ruido = pd.read_csv(RUTA_RESULTADOS / "mc_ruido_soluciones.csv")
     minimo = float(ruido["factor_volumen_min"].min())
     filas.append(fila("A10", "Ningún volumen simulado se vuelve negativo: el factor mínimo "
@@ -276,9 +274,7 @@ def pruebas_ruido():
     return filas
 
 
-# ----------------------------------------------------------------------
 # Parte B: margen de seguridad
-# ----------------------------------------------------------------------
 PALABRAS_PROHIBIDAS = ["cla" + "ude", "hai" + "ku", "son" + "net", "op" + "us",
                        "plan" + "_entregable", "plan"]
 PATRONES_PROHIBIDOS = ([re.compile(r"\b" + p + r"\b", re.IGNORECASE) for p in PALABRAS_PROHIBIDAS]
@@ -287,7 +283,7 @@ PATRONES_PROHIBIDOS = ([re.compile(r"\b" + p + r"\b", re.IGNORECASE) for p in PA
 
 
 def pruebas_margen():
-    import margen_seguridad as msg   # importación diferida: solo la parte B la necesita
+    import margen_seguridad as msg   # se importa aquí porque solo la parte B lo necesita
 
     resultados, esc, ev, prods = cargar_base()
     cascada = pd.read_csv(RUTA_RESULTADOS / "cascada_exacta.csv")
@@ -299,7 +295,7 @@ def pruebas_margen():
     filas = []
     print("Pruebas B (margen de seguridad):")
 
-    # B1: margen 0 reproduce las soluciones previas
+    # B1: con margen 0 salen las mismas soluciones de antes
     m0 = seleccion[(seleccion["metodo"] == "MILP") & (seleccion["margen_pp"] == 0.0)]
     ok_milp = 0
     for _, r in m0.iterrows():
@@ -318,7 +314,7 @@ def pruebas_margen():
                       f"MILP {ok_milp} de {len(m0)}; SA {ok_sa} de {len(s0)}",
                       "12 de 12 y 12 de 12", cumple_b1))
 
-    # B2: regresión del recocido con margen 0
+    # B2: el recocido con margen 0 sigue dando lo mismo
     casos = [("R>V>VS", 3, 0), ("R>V>VS", 5, 10), ("V>R>VS", 0, 5),
              ("V>R>VS", 2, 29), ("R>V>VS", 1, 17), ("V>R>VS", 4, 3)]
     ctx = sa.Contexto(ev)
@@ -331,7 +327,7 @@ def pruebas_margen():
     filas.append(fila("B2", "Regresión del recocido con margen 0: reproduce las corridas registradas "
                       "en 6 casos (θ = 10 %)", f"{ok_b2} de {len(casos)}", "6 de 6", ok_b2 == len(casos)))
 
-    # B3: cada solución elegida es válida y está dentro de su ventana con margen
+    # B3: cada solución elegida es válida y cae dentro de su ventana con margen
     elegidos = seleccion[seleccion["elegido"] == True]   # noqa: E712 (columna booleana)
     ok_b3 = 0
     for _, r in elegidos.iterrows():
@@ -346,7 +342,7 @@ def pruebas_margen():
                       "dentro de la ventana con margen", f"{ok_b3} de {len(elegidos)}",
                       "24 de 24", ok_b3 == 24 and len(elegidos) == 24))
 
-    # B4: probabilidad mínima con semillas de reporte
+    # B4: probabilidad mínima con las semillas de reporte
     umbral = msg.OBJETIVO_P - 4.0 * np.sqrt(0.95 * 0.05 / N_SIM)
     ok_b4 = 0
     peor = 1.0
@@ -362,7 +358,7 @@ def pruebas_margen():
                       f"{ok_b4} de {len(elegidos)}; mínimo P = {peor:.5f}; umbral = {umbral:.5f}",
                       "todas (salvo sin_margen_suficiente)", ok_b4 == len(elegidos)))
 
-    # B5: ningún archivo del repo menciona herramientas de IA ni numeración interna
+    # B5: que ningún archivo del repo mencione herramientas de IA ni numeración interna
     archivos = [p for p in sorted((RAIZ / "src").glob("*.py")) if p.name != "verificar_montecarlo.py"]
     archivos += sorted(RUTA_RESULTADOS.glob("*.csv"))
     archivos += [RUTA_RESULTADOS / "README.md", RAIZ / "requirements.txt"]

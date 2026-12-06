@@ -1,12 +1,12 @@
 """
 Registro del equipo de cómputo y del software con el que se corren los experimentos.
 
-Qué hace: consulta (solo lectura) el modelo del equipo, procesador, memoria, discos,
-sistema operativo, plan de energía y las versiones de Python y de las bibliotecas, y lo
-guarda en results/exp_entorno.csv (sección, clave, valor, fuente).
+Consulta (solo lectura) el modelo del equipo, el procesador, la memoria, los discos, el
+sistema operativo, el esquema de energía y las versiones de Python y de las bibliotecas, y
+lo guarda en results/exp_entorno.csv (sección, clave, valor, fuente).
 
-Lo que NO se puede comprobar desde aquí queda marcado "no verificado" (por ejemplo, la
-frecuencia máxima en turbo y si HiGHS usa varios hilos): no se escribe un dato inventado.
+Lo que no se puede comprobar desde aquí queda como "no verificado" (la frecuencia máxima
+en turbo, o si HiGHS usa varios hilos). Mejor eso que escribir un dato inventado.
 
 Ejecución: python src/entorno.py
 """
@@ -27,7 +27,7 @@ URL_REPO = "https://github.com/LeninCabCol/Reto-Optimizacion-estocastica"
 
 
 def powershell(comando):
-    """Ejecuta una consulta de PowerShell y devuelve su salida (texto) o None si falla."""
+    """Corre una consulta de PowerShell y devuelve el texto de salida, o None si falla."""
     try:
         prefijo = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
         r = subprocess.run(["powershell", "-NoProfile", "-Command", prefijo + comando],
@@ -39,7 +39,7 @@ def powershell(comando):
 
 
 def cim(clase, propiedades):
-    """Instancias de una clase CIM como lista de diccionarios."""
+    """Devuelve las instancias de una clase CIM como lista de diccionarios."""
     salida = powershell(f"Get-CimInstance {clase} | Select-Object {','.join(propiedades)} "
                         f"| ConvertTo-Json -Compress")
     if not salida:
@@ -61,7 +61,7 @@ def main():
     def anotar(seccion, clave, valor, fuente):
         filas.append({"seccion": seccion, "clave": clave, "valor": valor, "fuente": fuente})
 
-    # ---- Equipo ----
+    # Equipo
     for c in cim("Win32_ComputerSystem", ["Manufacturer", "Model", "TotalPhysicalMemory"]):
         anotar("hardware", "fabricante", c["Manufacturer"], "Win32_ComputerSystem")
         anotar("hardware", "modelo", c["Model"], "Win32_ComputerSystem")
@@ -84,7 +84,7 @@ def main():
         anotar("hardware", f"disco_{i}_tamano_gb_decimal", round(int(d["Size"]) / 1e9, 1),
                "Win32_DiskDrive.Size / 1e9")
 
-    # ---- Sistema operativo y energía ----
+    # Sistema operativo y energía
     for c in cim("Win32_OperatingSystem", ["Caption", "Version", "OSArchitecture"]):
         anotar("sistema", "sistema_operativo", c["Caption"], "Win32_OperatingSystem")
         anotar("sistema", "version_so", c["Version"], "Win32_OperatingSystem")
@@ -93,7 +93,7 @@ def main():
     anotar("sistema", "plan_de_energia_al_registrar", esquema or "no disponible",
            "powercfg /getactivescheme (se registra al momento de correr este script)")
 
-    # ---- Software ----
+    # Software
     anotar("software", "python", sys.version.split()[0], "sys.version")
     anotar("software", "implementacion_python", platform.python_implementation(), "platform")
     for p in ["numpy", "pandas", "scipy", "matplotlib"]:
@@ -108,7 +108,7 @@ def main():
     anotar("software", "aplicacion_web", URL_APP, "dato del equipo")
     anotar("software", "repositorio", URL_REPO, "dato del equipo")
 
-    # ---- Procesos por experimento ----
+    # Procesos por experimento
     anotar("procesos", "recocido_simulado", "1 proceso de Python, secuencial", "src/sa.py")
     anotar("procesos", "algoritmo_genetico", "1 proceso de Python, secuencial", "src/ga.py")
     anotar("procesos", "milp",

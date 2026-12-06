@@ -2,22 +2,23 @@
 Monte Carlo con 1,000 simulaciones del ruido en el volumen.
 
 Usa el mismo modelo de ruido de `montecarlo.py` (normal multiplicativa en el volumen de cada
-producto, correlación ρ dentro de cada grupo territorio–categoría, σ ∈ {5 %, 10 %},
-ρ ∈ {0, 0.5, 1}: supuestos del equipo) con N = 1,000 por (solución, configuración), y lo
-compara con las corridas de N = 100,000 ya existentes. Las funciones se importan; no se
-modifican. Familia de semillas nueva (tipo 3), independiente de las anteriores (0, 1 y 2).
+producto, correlación ρ dentro de cada grupo territorio–categoría, σ ∈ {5 %, 10 %} y
+ρ ∈ {0, 0.5, 1}; son supuestos del equipo), con N = 1,000 por (solución, configuración), y
+lo compara con las corridas de N = 100,000 que ya existen. Importa las funciones sin
+modificarlas. La familia de semillas es nueva (tipo 3), independiente de las anteriores
+(0, 1 y 2).
 
 Soluciones evaluadas (48):
   * las 24 de `results/resultados_por_T.csv` (ids 0 a 23; ventana nominal), y
   * las 24 con margen de seguridad de `results/mc_margen_soluciones.csv` (ids 100 a 123).
 
 Probabilidades que se reportan:
-  * P_wpi: P(T ≤ WPĨ ≤ T+1)  — probabilidad de satisfacer el WPI (ventana nominal).
+  * P_wpi: P(T ≤ WPĨ ≤ T+1), la probabilidad de cumplir el WPI (ventana nominal).
   * P_factible_completa: P(WPI en la ventana ∧ R̃ ≥ R_tol ∧ Ṽ ≥ V_tol), con los pisos de la
-    cascada exacta de referencia del mismo (orden, T, θ = 10 %) (definición del equipo).
+    cascada exacta del mismo (orden, T, θ = 10 %). Esta definición es del equipo.
   * P_R_mayor_R0: P(R̃ > R₀).
-  * P_R_ge_Rtol y P_V_ge_Vtol: P(R̃ ≥ R_tol) y P(Ṽ ≥ V_tol) por separado; P_factible_completa
-    es la intersección de estas dos con la ventana, así que queda acotada por ambas.
+  * P_R_ge_Rtol y P_V_ge_Vtol: P(R̃ ≥ R_tol) y P(Ṽ ≥ V_tol) por separado. P_factible_completa
+    es la intersección de las dos con la ventana, así que no puede pasar de ninguna.
 
 Salidas:
   results/exp_mc1000_soluciones.csv          288 filas (48 soluciones × 6 configuraciones).
@@ -40,12 +41,12 @@ from muestreo import intervalo_wilson
 
 RUTA_RESULTADOS = RAIZ / "results"
 N_SIM = 1000
-TIPO_REPORTE = 3          # familia de semillas nueva (0, 1 y 2 ya están en uso)
+TIPO_REPORTE = 3          # familia de semillas nueva (la 0, 1 y 2 ya se usaron)
 Z95 = 1.959963984540054
 METRICAS = ["R_sobre_R0", "V_sobre_V0", "VS", "VS_mercado_fijo", "WPI_pp"]
 
 def cargar_soluciones():
-    """Las 48 soluciones: dataframe con id_solucion, orden, T_pp, metodo, semilla_sa, margen_pp, ids."""
+    """Junta las 48 soluciones en un dataframe (id_solucion, orden, T_pp, metodo, semilla_sa, margen_pp, ids)."""
     nominal = pd.read_csv(RUTA_RESULTADOS / "resultados_por_T.csv")
     filas = []
     for i, r in nominal.iterrows():
@@ -65,7 +66,7 @@ def cargar_soluciones():
 
 
 def pisos(exacta, orden, T):
-    """(R_tol, V_tol) de la cascada exacta de referencia del mismo orden y T (θ = 10 %)."""
+    """(R_tol, V_tol) de la cascada exacta con el mismo orden y T (θ = 10 %)."""
     fila = exacta[(exacta["orden"] == orden) & (exacta["T_pp"] == T)].iloc[0]
     a, b = orden.split(">")[0], orden.split(">")[1]
     tol = {a: fila["a_tol"], b: fila["b_tol"]}
@@ -99,7 +100,7 @@ def main():
     exacta = pd.read_csv(RUTA_RESULTADOS / "exp_exacto_cascada.csv")
     soluciones = cargar_soluciones()
 
-    # Soluciones finales (T = 3, R>V>VS) cuyos valores por simulación se guardan
+    # Soluciones finales (T = 3, R>V>VS) de las que se guarda el valor de cada simulación
     s3 = soluciones[(soluciones["orden"] == "R>V>VS") & (soluciones["T_pp"] == 3)]
     finales = {
         "exacto (MILP), ventana nominal": int(s3[(s3.metodo == "MILP") & (s3.margen_pp == 0) & (s3.id_solucion < 100)].id_solucion.iloc[0]),
@@ -142,7 +143,7 @@ def main():
             fila["P_bajo_ventana"] = float(np.mean(sim["WPI"] < T))
             fila["P_sobre_ventana"] = float(np.mean(sim["WPI"] > T + 1))
             fila["factor_volumen_min"] = float(sim["factor_min"].min())
-            # Descomposición de P_factible_completa: cada piso por separado, sobre las mismas simulaciones
+            # P_factible_completa por partes: cada piso por separado, con las mismas simulaciones
             fila["P_R_ge_Rtol"] = float(np.mean(sim["R"] >= R_tol))
             fila["P_V_ge_Vtol"] = float(np.mean(sim["V"] >= V_tol))
             filas.append(fila)
@@ -161,7 +162,7 @@ def main():
     print(f"Filas: {len(tabla)}; simulaciones guardadas: {len(por_simulacion)}; "
           f"tiempo {time.time() - t0:.1f} s")
 
-    # ---- Comparación con N = 100,000 ----
+    # Comparación con N = 100,000
     ref = pd.concat([pd.read_csv(RUTA_RESULTADOS / "mc_ruido_soluciones.csv"),
                      pd.read_csv(RUTA_RESULTADOS / "mc_margen_soluciones.csv")])
     union = tabla.merge(ref, on=["id_solucion", "sigma_pct", "rho"], suffixes=("", "_100k"))

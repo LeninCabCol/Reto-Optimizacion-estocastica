@@ -1,16 +1,16 @@
 """
-Prueba de escala (grupos replicados 10× y 100× con datos SINTÉTICOS).
+Prueba de escala: se replican los grupos 10× y 100× con datos sintéticos.
 
-Qué se mide (no se afirma escalabilidad sin medirla):
-  * Tiempo de construcción del evaluador y de 1,000 evaluaciones vectorizadas.
-  * Recocido (una etapa: maximizar R, con la misma ventana T = 3 %) con presupuesto fijo
-    de ITER_POR_ETAPA iteraciones y con 10× ese presupuesto: tiempo y calidad.
-  * MILP de la misma etapa (scipy milp / HiGHS) con límite de tiempo de 300 s: estado,
-    mejor solución encontrada, cota dual de HiGHS y tiempo.
+Lo que se mide (la escalabilidad se mide, no se supone):
+  * Tiempo de construir el evaluador y de hacer 1,000 evaluaciones vectorizadas.
+  * Recocido de una etapa (maximizar R con la ventana T = 3 %), con ITER_POR_ETAPA
+    iteraciones y con 10× esa cantidad: tiempo y calidad de la solución.
+  * MILP de esa misma etapa (scipy milp / HiGHS) con límite de 300 s: estado, mejor
+    solución, cota dual de HiGHS y tiempo.
 
-Datos sintéticos: cada réplica r copia los 22 grupos reales, multiplicando R, V, num, RM
-y las bases por un factor u_{r,g} ~ Uniforme(0.9, 1.1) (semilla fija). Así el problema
-conserva la estructura de WPI (δ) pero cambia el tamaño y los valores. NO son datos de Arca.
+Datos sintéticos: cada réplica r copia los 22 grupos reales y multiplica R, V, num, RM y
+las bases por un factor u_{r,g} ~ Uniforme(0.9, 1.1), con semilla fija. El problema
+conserva la estructura del WPI (δ) pero cambia de tamaño y de valores. No son datos de Arca.
 
 Ejecución: python src/escala.py   (escribe results/escala_resultados.csv)
 """
@@ -33,13 +33,13 @@ TIEMPO_LIMITE_MILP = 300
 SEMILLA_SA = 0
 N_EVAL_PRUEBA = 1000
 COLUMNAS_ESCALABLES = ["R", "V", "num", "RM", "R0_g", "V0_g", "RM0_g"]
-_CACHE_MILP = {}   # resultado del MILP por número de réplicas (evita repetirlo)
+_CACHE_MILP = {}   # resultado del MILP por número de réplicas, para no resolverlo dos veces
 
 
 def replicar(esc, k, semilla=SEMILLA_REPLICAS):
     """
     Devuelve una tabla con k réplicas de los grupos. Los grupos de la réplica r se numeran
-    r·G … r·G + G−1; cada réplica usa factores de escala propios por grupo (sintéticos).
+    de r·G a r·G + G−1, y cada réplica usa sus propios factores de escala por grupo.
     """
     rng = np.random.default_rng(semilla)
     G = int(esc["g"].max()) + 1
@@ -56,7 +56,7 @@ def replicar(esc, k, semilla=SEMILLA_REPLICAS):
 
 
 def tiempo_evaluador(ev, n=N_EVAL_PRUEBA, semilla=0):
-    """Tiempo de n evaluaciones vectorizadas de soluciones uniformes al azar."""
+    """Mide cuánto tardan n evaluaciones vectorizadas de soluciones al azar (uniformes)."""
     rng = np.random.default_rng(semilla)
     X = np.stack([f[rng.integers(0, len(f), n)] for f in ev.filas_por_grupo], axis=1)
     t0 = time.time()
@@ -65,7 +65,7 @@ def tiempo_evaluador(ev, n=N_EVAL_PRUEBA, semilla=0):
 
 
 def fila_prueba(esc, k, lam, iteraciones_mult):
-    """Mide una réplica k: evaluador, recocido de una etapa y MILP de la misma etapa."""
+    """Mide la réplica k: evaluador, recocido de una etapa y MILP de esa etapa."""
     t0 = time.time()
     tabla = esc if k == 1 else replicar(esc, k)
     ev = Evaluador(tabla)
@@ -73,7 +73,7 @@ def fila_prueba(esc, k, lam, iteraciones_mult):
     t_eval = tiempo_evaluador(ev)
     ctx = sa.Contexto(ev)
 
-    # ---- Recocido, una etapa: maximizar R con la ventana T ----
+    # Recocido, una etapa: maximizar R con la ventana T
     rng = np.random.default_rng(SEMILLA_SA)
     iteraciones = sa.ITER_POR_ETAPA * iteraciones_mult
     t1 = time.time()
@@ -89,7 +89,7 @@ def fila_prueba(esc, k, lam, iteraciones_mult):
         v = ev.evaluar(np.asarray(mejor, dtype=np.int64))
         R_sa, cumple_sa = float(v["R"][0] / ev.R0), bool(ev.distancia_ventana(v["WPI"][0], T_PRUEBA) <= 1e-9)
 
-    # ---- MILP de la misma etapa, con límite de tiempo (se resuelve una vez por réplica) ----
+    # MILP de la misma etapa con límite de tiempo; se resuelve una vez por réplica
     if k not in _CACHE_MILP:
         _CACHE_MILP[k] = exacto.milp_optimo(ev, T_PRUEBA, T_PRUEBA + 1, "R",
                                             limite=TIEMPO_LIMITE_MILP, tolerar_limite=True)

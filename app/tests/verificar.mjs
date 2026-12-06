@@ -1,6 +1,6 @@
 // Pruebas de la demostración en Node: evaluador, base, recocido y tiempos.
 // Ejecución (desde la raíz del repositorio): node app/tests/verificar.mjs
-// Lee results/cascada_exacta.csv y results/factibilidad_ventana.csv solo para la verificación del evaluador.
+// Solo lee results/cascada_exacta.csv y results/factibilidad_ventana.csv, para verificar el evaluador.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +12,7 @@ const app = path.resolve(aqui, "..");
 const raiz = path.resolve(app, "..");
 
 // Los archivos del navegador se evalúan en el contexto principal de Node, con window = globalThis
-// (un contexto vm aislado hace el recocido unas 7 veces más lento).
+// (en un contexto vm aislado el recocido se vuelve unas 7 veces más lento).
 globalThis.window = globalThis;
 for (const archivo of ["datos/datos.js", "js/prng.js", "js/modelo.js", "js/sa.js"]) {
   vm.runInThisContext(readFileSync(path.join(app, archivo), "utf8"), { filename: archivo });
@@ -36,7 +36,7 @@ function leerCsv(ruta) {
 }
 const relErr = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
 
-// ---------------------------------------------------------------- 1. Base
+// 1. Base
 {
   const R0 = D.base.R0, V0 = D.base.V0, VS0 = D.base.VS0;
   const ok = Math.abs(R0 - 1490099691.33) < 0.01 && Math.abs(V0 - 12700427.83) < 0.01
@@ -45,7 +45,7 @@ const relErr = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
     `R0=${R0.toLocaleString("en-US", { maximumFractionDigits: 2 })} V0=${V0.toLocaleString("en-US", { maximumFractionDigits: 2 })} VS0=${VS0.toFixed(5)}`);
 }
 
-// ---------------------------------------------------------- 2. Evaluador
+// 2. Evaluador
 {
   const exacta = leerCsv(path.join(raiz, "results", "cascada_exacta.csv"));
   const fact = leerCsv(path.join(raiz, "results", "factibilidad_ventana.csv"));
@@ -72,7 +72,7 @@ const relErr = (a, b) => Math.abs(a - b) / Math.max(Math.abs(b), 1e-300);
     `máx R=${maxErr.R.toExponential(2)} V=${maxErr.V.toExponential(2)} VS=${maxErr.VS.toExponential(2)} WPI=${maxErr.WPI.toExponential(2)}`);
 }
 
-// ---------------------------------------------------- 3. Recocido vs Python
+// 3. Recocido vs Python
 const lam = D.lambda.valor;
 const ordenes = ["R>V>VS", "V>R>VS"];
 const Ts = [0, 1, 2, 3, 4, 5];
@@ -126,17 +126,17 @@ const factTotal = filasTabla.every((f) => f.tasa === 1);
 registrar(`3a. Factibilidad 100 %: ${factiblesTotal}/${corridasTotal} corridas (2 órdenes × T=0..5 × 30 semillas, θ=10 %)`,
   factiblesTotal === corridasTotal && factTotal);
 
-// Gaps: JS vs Python, diferencia absoluta máxima en puntos porcentuales de gap medio.
+// Gaps de JS contra Python: la mayor diferencia absoluta del gap medio, en puntos porcentuales.
 const difs = filasTabla.flatMap((f) => [f.gR - f.pyR, f.gV - f.pyV, f.gVS - f.pyVS]);
 const maxDif = Math.max(...difs.map(Math.abs));
-// Criterio de aceptación: los gaps medios JS no deben exceder el del Python por más de 0.1 pp
-// (1e-3 en fracción) en ningún orden y T.
+// Criterio: en ningún orden ni T el gap medio de JS puede pasar al de Python por más de 0.1 pp
+// (1e-3 en fracción).
 const peor = Math.max(...filasTabla.flatMap((f) => [f.gR - f.pyR, f.gV - f.pyV, f.gVS - f.pyVS]));
 const gapOk = peor <= 1e-3;
 registrar("3b. Gaps medios JS vs Python (no peores que Python en más de 0.1 pp)", gapOk,
   `máx |dif| = ${(maxDif * 100).toFixed(4)} pp; máx dif (JS − Py) = ${(peor * 100).toFixed(4)} pp`);
 
-// ---------------------------------------------------- 4. Determinismo y tiempos
+// 4. Determinismo y tiempos
 {
   const a = SA.cascada(3, "R>V>VS", 0.1, lam, 7);
   const b = SA.cascada(3, "R>V>VS", 0.1, lam, 7);
@@ -144,7 +144,7 @@ registrar("3b. Gaps medios JS vs Python (no peores que Python en más de 0.1 pp)
   registrar("4a. Misma semilla => mismo resultado", igual, `ids=${a.ids.slice(0, 5).join(";")}…`);
 }
 
-// Tiempos medidos en Node (una corrida, mediana de 15; 30 corridas, una pasada)
+// Tiempos medidos en Node (una corrida: mediana de 15; 30 corridas: una sola pasada)
 {
   const t = [];
   for (let i = 0; i < 15; i++) t.push(SA.cascada(3, "R>V>VS", 0.1, lam, i).tiempo_ms);
@@ -158,7 +158,7 @@ registrar("3b. Gaps medios JS vs Python (no peores que Python en más de 0.1 pp)
     + `mín ${t[0].toFixed(1)} ms, máx ${t[14].toFixed(1)} ms. 30 corridas = ${ms30.toFixed(0)} ms.`);
 }
 
-// ---------------------------------------------------- 5. T = 6 y 7 (informativo)
+// 5. T = 6 y 7 (informativo)
 {
   for (const T of [6, 7]) {
     const r = SA.cascada(T, "R>V>VS", 0.1, lam, 0);
@@ -166,13 +166,13 @@ registrar("3b. Gaps medios JS vs Python (no peores que Python en más de 0.1 pp)
   }
 }
 
-// ---------------------------------------------------- 6. Recocido frente a la rejilla exacta (pasos de 0.1)
-// Submuestra: T = 0, 0.5, …, 7.0 más 7.1 y 7.2 (cercanos al tope), ambos órdenes, θ = 10 %, 30 semillas.
-// Criterio (se fijó después de ver los datos de la rejilla; derivación en app/README.md):
+// 6. Recocido frente a la rejilla exacta (pasos de 0.1)
+// Submuestra: T = 0, 0.5, …, 7.0 más 7.1 y 7.2 (cerca del tope), los dos órdenes, θ = 10 % y 30 semillas.
+// El criterio se fijó después de ver los datos de la rejilla (cómo salió, en app/README.md):
 //   umbral = máx |gap medio| de Python en los enteros T = 0…5 (results/comparacion_metodos.csv,
 //            fila «recocido por etapas») + la tolerancia de 0.1 pp de la prueba 3b.
 //   Para T ≤ 6.5: factibilidad 100 % y |gap medio| ≤ umbral.
-//   Para T > 6.5: informativo, se reporta sin criterio (límite real del recocido cerca del tope).
+//   Para T > 6.5: solo informativo, sin criterio (ahí el recocido llega a su límite, cerca del tope).
 {
   const pyEnteros = D.comparacion.filter((c) => c.metodo === "recocido por etapas" && c.T_pp >= 0 && c.T_pp <= 5);
   const maxPyEnteros = Math.max(...pyEnteros.flatMap((c) => [

@@ -1,24 +1,24 @@
 """
 Solución final representativa: instancia real I1, WPI objetivo T = 3, orden R>V>VS, θ = 10 %.
 
-Solución principal: la del recocido con margen de seguridad de `results/mc_margen_soluciones.csv`
-(id 115: semilla 18, margen 0.10 pp). Referencia: la solución del MILP exacto sin margen
-(`results/exp_exacto_cascada.csv`). Se muestran las dos en la misma tabla.
+La solución principal es la del recocido con margen de seguridad de `results/mc_margen_soluciones.csv`
+(id 115: semilla 18, margen 0.10 pp). De referencia está la solución del MILP exacto sin margen
+(`results/exp_exacto_cascada.csv`). Las dos van en la misma tabla.
 
-Salidas en el repo (nivel grupo territorio–categoría; sin datos por producto):
+Salidas en el repo (a nivel de grupo territorio–categoría, sin datos por producto):
   results/exp_solucion_final_grupos.csv    Territorio → Categoría → Escenario seleccionado →
         precio base → precio recomendado → ingreso estimado, con la solución del recocido y la
         del MILP. Los precios del grupo son promedios ponderados por volumen:
         precio_base = Σ p⁰·q⁰ / Σ q⁰   y   precio_recomendado = Σ p·q_opt / Σ q_opt.
   results/exp_solucion_final_resumen.csv   indicadores del portafolio de cada solución.
   results/exp_solucion_final_vtm.csv       transferencias de volumen (columnas vtm_*) de los 22
-        escenarios elegidos. Es información descriptiva: NO entran al modelo ni a R, V, VS ni WPI.
-  results/exp_solucion_final_no_optimizados.csv   por grupo: productos cuyo precio recomendado
-        es igual a precio_base (no optimizados en esa solución) y diferencia de volumen
-        (volumen_opt − volumen_base) de esos productos; ese volumen NO se suma a R.
+        escenarios elegidos. Es solo descriptivo: no entra al modelo ni a R, V, VS ni WPI.
+  results/exp_solucion_final_no_optimizados.csv   por grupo: los productos cuyo precio recomendado
+        es igual a precio_base (no optimizados en esa solución) y la diferencia de volumen
+        (volumen_opt − volumen_base) de esos productos. Ese volumen no se suma a R.
 
-Salida SOLO local (confidencial; no se sube al repo): la carpeta `salidas_locales/` junto al
-repo, con el detalle por producto (`solucion_final_productos.csv`).
+Salida solo local (es confidencial y no se sube al repo): la carpeta `salidas_locales/` junto
+al repo, con el detalle por producto (`solucion_final_productos.csv`).
 
 Ejecución: python src/solucion_final.py   (requiere data/raw/ con los CSV originales)
 """

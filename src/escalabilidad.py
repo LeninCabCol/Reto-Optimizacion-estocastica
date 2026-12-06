@@ -1,19 +1,19 @@
 """
-Escalabilidad del modelo exacto (MILP) y del recocido: tamaño del problema vs tiempo.
+Escalabilidad del MILP exacto y del recocido: tamaño del problema contra tiempo.
 
-Instancias (definidas en `instancias.py`; ver results/exp_instancias.csv):
-  I1 real; I2 y I3 réplicas sintéticas 10× y 100× (NO son datos de Arca; semilla 20261128);
-  S1 a S6 subinstancias reales por territorio y por categoría.
+Instancias (están en `instancias.py`; ver results/exp_instancias.csv):
+  I1 es la real; I2 e I3 son réplicas sintéticas 10× y 100× (no son datos de Arca;
+  semilla 20261128); S1 a S6 son subinstancias reales por territorio y por categoría.
 
-Para cada instancia, con el WPI objetivo T de `exp_instancias.csv` (T_experimento), orden
+En cada instancia, con el WPI objetivo T de `exp_instancias.csv` (T_experimento), el orden
 R>V>VS y θ = 10 %:
   * Recocido: 30 semillas (0 a 29) de la cascada completa y de la etapa 1 sola (maximizar R),
     con el tiempo de cada corrida.
-  * MILP: cascada completa registrada (estado, tiempo, brecha de cada nivel), salvo I3, donde
-    solo se resuelve el nivel 1 con un límite de tiempo y se registra la mejor solución, la
-    cota y la brecha (si HiGHS las devuelve).
+  * MILP: cascada completa con estado, tiempo y brecha de cada nivel. En I3 solo se resuelve
+    el nivel 1, con límite de tiempo, y se guarda la mejor solución, la cota y la brecha (si
+    HiGHS las devuelve).
   * Evaluador: tiempo de construcción y de 1,000 evaluaciones.
-Los tiempos se miden de uno en uno, en esta computadora.
+Los tiempos se miden de uno en uno, en esta misma computadora.
 
 Salida: results/exp_escalabilidad.csv (una fila por instancia).
 
@@ -42,7 +42,7 @@ LIMITE_I3_S = 600
 
 
 def etapa1(ctx, T, lam, semilla):
-    """Recocido de una sola etapa (maximizar R); devuelve (R/R0 o nan, tiempo, factible)."""
+    """Recocido de una sola etapa (maximizar R). Devuelve (R/R0 o nan, tiempo, factible)."""
     t0 = time.time()
     rng = np.random.default_rng(semilla)
     T0, _ = sa.temperatura_inicial(ctx, T, "R", [], lam, rng)
@@ -51,7 +51,7 @@ def etapa1(ctx, T, lam, semilla):
 
 
 def construir(nombre, esc):
-    """Tabla de escenarios de la instancia."""
+    """Arma la tabla de escenarios de la instancia."""
     if nombre == "I1":
         return esc
     if nombre in ("I2", "I3"):
@@ -79,7 +79,7 @@ def fila_instancia(nombre, tipo, esc_tabla, T, lam, milp_completo, limite_i3):
             "tiempo_construir_evaluador_s": round(t_construir, 3),
             "tiempo_1000_evaluaciones_s": round(t_eval, 4)}
 
-    # ---- Recocido: cascada completa, 30 semillas ----
+    # Recocido, cascada completa con 30 semillas
     corr = []
     for s in SEMILLAS:
         r = sa.cascada_sa(ctx, T, ORDEN, THETA, lam, s)
@@ -92,13 +92,13 @@ def fila_instancia(nombre, tipo, esc_tabla, T, lam, milp_completo, limite_i3):
     for col, pre in [("R_sobre_R0", "SA_R"), ("V_sobre_V0", "SA_V"), ("VS", "SA_VS")]:
         fila.update(estadisticos(f[col], pre))
 
-    # ---- Recocido: etapa 1 sola (maximizar R) ----
+    # Recocido, solo la etapa 1 (maximizar R)
     e1 = [etapa1(ctx, T, lam, s) for s in SEMILLAS]
     fila.update({"SA1_factibles": sum(e[2] for e in e1), "SA1_tiempo_medio_s": np.mean([e[1] for e in e1]),
                  "SA1_tiempo_mejor_s": np.min([e[1] for e in e1])})
     fila.update(estadisticos([e[0] for e in e1], "SA1_R"))
 
-    # ---- MILP ----
+    # MILP
     if milp_completo:
         filas_nivel = []
         res, motivo, t_total = exacto_registro.cascada_registrada(ev, T, ORDEN, filas_nivel)

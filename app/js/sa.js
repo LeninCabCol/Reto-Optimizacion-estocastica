@@ -1,18 +1,18 @@
 /*
- * Recocido simulado por etapas (port a JavaScript del método propuesto).
+ * Recocido simulado por etapas, traducido a JavaScript desde src/sa.py.
  *
- * Cascada de tres etapas, cada una una búsqueda de recocido que parte del mejor resultado
- * factible de la anterior:
+ * La cascada tiene tres etapas. Cada una es una búsqueda de recocido que arranca del mejor
+ * resultado factible de la anterior:
  *   Etapa 1: maximizar el primer indicador.
  *   Etapa 2: maximizar el segundo indicador con el primero ≥ a_tol.
  *   Etapa 3: maximizar Value Share con los dos anteriores ≥ sus umbrales.
  * Umbral: a_tol = a* − θ·|a* − a₀|.
  *
- * Restricciones con penalización continua: Z = f − λ·d, con d en puntos porcentuales.
- * Se devuelve la mejor solución factible visitada (d ≤ 1e-9); nunca una infactible.
+ * Las restricciones entran con penalización continua: Z = f − λ·d, con d en puntos porcentuales.
+ * Se devuelve la mejor solución factible que se visitó (d ≤ 1e-9), nunca una infactible.
  *
- * Parámetros (mismos que src/sa.py): 100,000 iteraciones por etapa; T₀ por bisección para
- * 80 % de aceptación; enfriamiento geométrico hasta 1e-3·T₀; recálculo de sumas cada 5,000.
+ * Los parámetros son los de src/sa.py: 100,000 iteraciones por etapa; T₀ por bisección para
+ * 80 % de aceptación; enfriamiento geométrico hasta 1e-3·T₀; las sumas se recalculan cada 5,000.
  */
 (function (global) {
   "use strict";
@@ -33,7 +33,7 @@
     "V>R>VS": ["V", "R", "VS"],
   };
 
-  // Funciones de Math enlazadas una vez (acceso rápido en el bucle caliente)
+  // Funciones de Math guardadas en constantes para que el bucle principal las llame más rápido
   const EXP = Math.exp;
   const MAX = Math.max;
   const ABS = Math.abs;
@@ -45,8 +45,8 @@
     return (sR / sRM) / M.VS0;
   }
 
-  // d en pp: violación de la ventana de WPI y de los umbrales.
-  // thr: lista de [indicador, tol]; indicador "R" o "V". Sin asignaciones dentro del bucle.
+  // d en pp: cuánto se viola la ventana de WPI y los umbrales.
+  // thr: lista de [indicador, tol], con indicador "R" o "V". No crea objetos dentro del bucle.
   function violacion(T, sR, sV, sN, thr) {
     const W = (100 * sN) / sR;
     let d = MAX(0, T - W, W - (T + 1));
@@ -58,7 +58,7 @@
     return d;
   }
 
-  // Una etapa de recocido: maximiza Z = f(x) − λ·d(x) partiendo de x0
+  // Una etapa de recocido: maximiza Z = f(x) − λ·d(x) a partir de x0
   function recocido(T, ind, thr, x0, lam, temp0, rng) {
     const Mit = ITER_POR_ETAPA;
     const G = M.G;
@@ -68,7 +68,7 @@
     const Nv = M.N;
     const RMv = M.RM;
 
-    // Números aleatorios pre-generados: grupo, uniforme de escenario, uniforme de aceptación
+    // Los números aleatorios se generan antes: grupo, uniforme del escenario y uniforme de aceptación
     const gs = new Int32Array(Mit);
     const us = new Float64Array(Mit);
     const ua = new Float64Array(Mit);
@@ -136,7 +136,7 @@
     return { mejorX, mejorF, xFinal: x, dFinal: d };
   }
 
-  // T₀ tal que ~80 % de los movimientos aleatorios sean aceptados (bisección sobre log10 T₀)
+  // Busca la T₀ con la que se aceptan cerca de 80 % de los movimientos aleatorios (bisección sobre log10 T₀)
   function temperaturaInicial(T, ind, thr, lam, rng) {
     const filas = M.filas;
     const G = M.G;
@@ -278,8 +278,8 @@
     return resultadoDesdeX(T, nombreOrden, theta, r3.mejorX, evals, performance.now() - t0, thr3, semilla);
   }
 
-  // Corre varias semillas, cediendo el hilo entre cada una para mostrar progreso.
-  // onProgreso(resultado, indice, total) se llama tras cada semilla.
+  // Corre varias semillas y cede el hilo entre una y otra para que se vea el avance.
+  // onProgreso(resultado, indice, total) se llama al terminar cada semilla.
   async function correrSemillas(T, nombreOrden, theta, lam, semillas, onProgreso) {
     const salida = [];
     for (let i = 0; i < semillas.length; i++) {

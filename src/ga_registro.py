@@ -1,9 +1,10 @@
 """
-Algoritmo genético de referencia (solución base del PDF) con el mismo protocolo del recocido.
+Algoritmo genético de referencia (la solución base del PDF), con el mismo protocolo que el recocido.
 
 Corre `ga.algoritmo_genetico` (maximiza Revenue con penalización binaria del WPI) con las
-semillas 0 a 29 para cada WPI objetivo T, midiendo el tiempo de cada corrida de una en una.
-Para T = 0 a 5 las soluciones deben coincidir con `results/ga_corridas.csv` (misma semilla).
+semillas 0 a 29 para cada WPI objetivo T y mide el tiempo de cada corrida, una a la vez.
+Con T de 0 a 5 las soluciones tienen que coincidir con `results/ga_corridas.csv`, porque
+la semilla es la misma.
 
 Salidas:
   results/exp_ga_corridas.csv     una fila por corrida.

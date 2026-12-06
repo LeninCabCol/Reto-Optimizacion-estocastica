@@ -1,14 +1,15 @@
 """
 Cascada completa del MILP para la instancia I3 (réplica sintética 100×) y su fila en exp_escalabilidad.csv.
 
-Se corre DESPUÉS de src/escalabilidad.py: ese script reescribe results/exp_escalabilidad.csv desde cero
-y no incluye esta fila. Este script mide el tiempo de la cascada completa (tres niveles, con el
-orden R>V>VS, el WPI objetivo T de exp_instancias.csv y un límite de 600 s por MILP), así que debe
-correr solo, sin otros procesos pesados en la computadora (tarda del orden de 25 minutos).
+Hay que correrlo después de src/escalabilidad.py, porque ese script reescribe
+results/exp_escalabilidad.csv desde cero y no incluye esta fila. Aquí se mide el tiempo de la
+cascada completa (tres niveles, orden R>V>VS, el WPI objetivo T de exp_instancias.csv y un
+límite de 600 s por MILP). Por eso conviene correrlo solo, sin otros procesos pesados en la
+computadora; tarda unos 25 minutos.
 
-Agrega una sola fila con instancia I3 y MILP_modo "cascada completa (límite por nivel 600 s)". Si la
-fila ya existe, la reemplaza (idempotente). Las demás filas no se modifican. La fila de nivel 1 de I3
-(la producida por escalabilidad.py) no se toca.
+Agrega una fila con instancia I3 y MILP_modo "cascada completa (límite por nivel 600 s)". Si ya
+existe, la reemplaza, así que se puede repetir sin duplicar nada. Las demás filas no cambian,
+incluida la de nivel 1 de I3 que genera escalabilidad.py.
 
 Uso:
   python src/escalabilidad_i3.py
@@ -37,14 +38,14 @@ from evaluate import Evaluador
 
 RUTA_RESULTADOS = RAIZ / "results"
 MODO = "cascada completa (límite por nivel 600 s)"
-LIMITE_NIVEL_S = float(exacto.TIEMPO_LIMITE)      # límite por MILP dentro de cascada_registrada
+LIMITE_NIVEL_S = float(exacto.TIEMPO_LIMITE)      # límite de cada MILP dentro de cascada_registrada
 COLUMNAS_NUEVAS = ["MILP_llego_al_limite", "MILP_niveles_status_highs", "MILP_niveles_estado",
                    "MILP_niveles_tiempo_s", "MILP_niveles_brecha_mip"]
 TOLERANCIA_NIVEL1 = 1e-7
 
 
 def calcular_cascada():
-    """Cascada completa de I3 (misma instancia, orden y T que escalabilidad.py). Devuelve un diccionario."""
+    """Corre la cascada completa de I3 (misma instancia, orden y T que escalabilidad.py) y devuelve un diccionario."""
     resultados, resumen = leer_csv()
     validar(resultados, resumen)
     esc = construir_escenarios(resultados)
@@ -68,7 +69,7 @@ def calcular_cascada():
 
 
 def fila_cascada(salida, base):
-    """Fila de la cascada completa; `base` es la fila de nivel 1 de I3 ya existente en el CSV."""
+    """Arma la fila de la cascada completa; `base` es la fila de nivel 1 de I3 que ya está en el CSV."""
     f = salida["filas"]
     R0 = salida["R0"]
     nivel1 = f[0]["valor_nivel"] / R0
@@ -97,7 +98,7 @@ def fila_cascada(salida, base):
 
 
 def fusionar(salida, ruta_csv):
-    """Agrega o reemplaza la fila de la cascada completa de I3 en el CSV. Las demás filas no cambian."""
+    """Agrega o reemplaza en el CSV la fila de la cascada completa de I3. Las demás no cambian."""
     if not salida["ok"]:
         raise SystemExit(f"la cascada no concluyó ({salida['motivo']}); no se modifica {ruta_csv}")
     with open(ruta_csv, newline="", encoding="utf-8") as fh:

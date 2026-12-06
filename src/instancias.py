@@ -1,29 +1,29 @@
 """
-Tabla de instancias usadas en la experimentación.
+Tabla de instancias que se usan en los experimentos.
 
 Instancias:
-  I1  datos reales completos (22 grupos territorio–categoría).
-  I2  réplica sintética 10× (NO son datos de Arca): `escala.replicar`, semilla 20261128.
-  I3  réplica sintética 100× (NO son datos de Arca): ídem.
-  S*  subinstancias REALES: subconjuntos de grupos de I1 (por territorio o por categoría).
-      Permiten ver el efecto del número de territorios, categorías, productos y escenarios
-      sin inventar datos.
+  I1  los datos reales completos (22 grupos territorio–categoría).
+  I2  réplica sintética 10× (no son datos de Arca): `escala.replicar`, semilla 20261128.
+  I3  réplica sintética 100× (tampoco son datos de Arca).
+  S*  subinstancias reales: subconjuntos de grupos de I1 (por territorio o por categoría).
+      Sirven para ver el efecto del número de territorios, categorías, productos y
+      escenarios sin inventar datos.
 
-Definiciones (se reproducen en el reporte):
+Definiciones:
   * Variables de decisión: una binaria por escenario (x_{g,s}).
   * Restricciones efectivas del MILP: nivel 1 = G + 2 (un escenario por grupo y las dos
-    cotas de la ventana de WPI); nivel 2 = G + 3 (+ piso del primer indicador); nivel 3 =
-    G + 4 (+ piso del segundo indicador).
-  * Parámetros: 4 por escenario (R, V, num, RM) + 3 bases por grupo (R0_g, V0_g, RM0_g)
-    + 3 escalares de decisión (T, θ y el orden de prioridad)  →  4·n + 3·G + 3.
+    cotas de la ventana de WPI); nivel 2 = G + 3 (más el piso del primer indicador);
+    nivel 3 = G + 4 (más el piso del segundo).
+  * Parámetros: 4 por escenario (R, V, num, RM), 3 bases por grupo (R0_g, V0_g, RM0_g) y
+    3 escalares de decisión (T, θ y el orden de prioridad), es decir 4·n + 3·G + 3.
   * Combinación producto–territorio: un producto dentro de un grupo territorio–categoría.
-  * Producto "no optimizado": el de la situación base, con `precio_base` y `volumen_base`;
-    una combinación es no optimizada en una solución si su precio recomendado es igual a
-    `precio_base`. Aquí se reporta cuáles nunca cambian de precio en ningún escenario
-    (columna `combinaciones_nunca_cambian`); la cifra por solución se calcula al construir
+  * Producto "no optimizado": el de la situación base, con `precio_base` y `volumen_base`.
+    Una combinación queda no optimizada en una solución si su precio recomendado es igual
+    a `precio_base`. Aquí solo se reporta cuáles nunca cambian de precio en ningún escenario
+    (columna `combinaciones_nunca_cambian`); la cifra de cada solución se calcula al armar
     la solución final.
   * Las réplicas sintéticas multiplican los grupos, las combinaciones y los territorios
-    (copias); los productos únicos siguen siendo los 182 de los datos reales.
+    (son copias); los productos únicos siguen siendo los 182 de los datos reales.
 
 Ejecución: python src/instancias.py   (escribe results/exp_instancias.csv)
 """
@@ -55,7 +55,7 @@ SUBINSTANCIAS = {
 
 
 def subinstancia(esc, territorios=None, categorias=None):
-    """Subconjunto de grupos de la tabla de escenarios, con g renumerado desde 0."""
+    """Se queda con un subconjunto de grupos de la tabla de escenarios y vuelve a numerar g desde 0."""
     sel = pd.Series(True, index=esc.index)
     if territorios is not None:
         sel &= esc["territorio"].isin(territorios)
@@ -68,7 +68,7 @@ def subinstancia(esc, territorios=None, categorias=None):
 
 
 def cambios_por_combinacion(resultados):
-    """Por combinación (territorio, categoría, producto): ¿cambia de precio en algún escenario?"""
+    """Dice, para cada combinación (territorio, categoría, producto), si cambia de precio en algún escenario."""
     r = resultados.copy()
     r["sube"] = (r["precio_simulado"] / r["precio_base"] - 1).abs() > TOL_CAMBIO
     return r.groupby(LLAVE_GRUPO + ["id_producto"])["sube"].any().reset_index()
@@ -76,9 +76,9 @@ def cambios_por_combinacion(resultados):
 
 def fila_instancia(nombre, tipo, esc, resultados, k=1, T=None, grupos_reales=None):
     """
-    Una fila de la tabla. `esc` es la tabla de escenarios de la instancia (réplicas ya
-    construidas si k > 1). `resultados` son las filas crudas de los grupos reales que la
-    componen; las réplicas repiten sus conteos k veces.
+    Una fila de la tabla. `esc` es la tabla de escenarios de la instancia (con las réplicas
+    ya armadas si k > 1). `resultados` son las filas crudas de los grupos reales que la
+    componen; en las réplicas los conteos se repiten k veces.
     """
     ev = Evaluador(esc)
     G, n = ev.G, len(ev.R)
@@ -89,7 +89,7 @@ def fila_instancia(nombre, tipo, esc, resultados, k=1, T=None, grupos_reales=Non
     optimizadas = int(cambia["sube"].sum()) * k
     n_por_grupo = esc.groupby("g").size()
     n_territorios = esc["territorio"].nunique() * k
-    n_categorias = esc["categoria"].nunique() * k      # las réplicas cuentan sus copias
+    n_categorias = esc["categoria"].nunique() * k      # cada copia cuenta como categorías nuevas
     return {
         "instancia": nombre,
         "tipo": tipo,
@@ -124,7 +124,7 @@ def fila_instancia(nombre, tipo, esc, resultados, k=1, T=None, grupos_reales=Non
 
 
 def eligir_T_subinstancia(esc_sub):
-    """Mayor T entero en {3, 2, 1, 0} cuya ventana [T, T+1] tenga solución factible."""
+    """El mayor T entero de {3, 2, 1, 0} cuya ventana [T, T+1] tiene solución factible."""
     ev = Evaluador(esc_sub)
     for T in [3, 2, 1, 0]:
         if es_factible(ev, T):

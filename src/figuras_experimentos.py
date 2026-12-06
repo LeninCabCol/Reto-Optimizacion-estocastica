@@ -1,5 +1,5 @@
 """
-Figuras del entregable 3 (las siete visualizaciones mínimas), a partir de los CSV de `results/`.
+Figuras del entregable 3 (las siete visualizaciones mínimas), hechas con los CSV de `results/`.
 
   exp_f1_convergencia.png        convergencia del recocido (T = 3, R>V>VS, 30 semillas)
   exp_f2_boxplot_corridas.png    distribución de las 30 corridas del recocido por WPI objetivo
@@ -9,10 +9,10 @@ Figuras del entregable 3 (las siete visualizaciones mínimas), a partir de los C
   exp_f6_montecarlo.png          histogramas de las 1,000 simulaciones de Monte Carlo
   exp_f7_portafolio.png          portafolio recomendado por grupo (precio e ingreso vs la base)
 
-Estilo: una sola paleta categórica fija (azul = recocido, naranja = exacto, aqua = genético),
-sin ejes duales, marcas finas y cuadrícula tenue.
+Estilo: una paleta fija (azul = recocido, naranja = exacto, aqua = genético), sin ejes
+duales, con marcas finas y cuadrícula tenue.
 
-Ejecución: python src/figuras_experimentos.py [f1 f2 ...]   (sin argumentos: todas las que se puedan)
+Ejecución: python src/figuras_experimentos.py [f1 f2 ...]   (sin argumentos, hace todas las que puede)
 """
 
 import sys
@@ -51,8 +51,8 @@ def f1():
     c = pd.read_csv(R / "exp_sa_convergencia.csv")
     c = c[(c["T_pp"] == 3) & (c["orden"] == "R>V>VS")]
     nombres = {1: "Etapa 1: Revenue (R/R₀)", 2: "Etapa 2: Volume (V/V₀)", 3: "Etapa 3: Value Share (VS/VS₀)"}
-    # Referencia exacta de cada etapa: fila R>V>VS, T = 3, de la cascada exacta. La etapa 3 se
-    # optimiza como VS/VS0 (sa.py: objetivo), así que el valor exacto se divide entre VS0 de la base.
+    # Referencia exacta de cada etapa: la fila R>V>VS con T = 3 de la cascada exacta. La etapa 3
+    # se optimiza como VS/VS0 (ver `objetivo` en sa.py), así que el valor exacto se divide entre el VS0 de la base.
     ex = pd.read_csv(R / "exp_exacto_cascada.csv")
     ex = ex[(ex["orden"] == "R>V>VS") & np.isclose(ex["T_pp"], 3)].iloc[0]
     vs0 = float(pd.read_csv(R / "exp_instancias.csv").set_index("instancia").loc["I1", "VS0"])
