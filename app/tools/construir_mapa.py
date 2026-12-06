@@ -1,8 +1,8 @@
 """
-Genera app/assets/mapa_mexico.svg: límites estatales y contorno de la República Mexicana,
-a partir de Natural Earth 10 m (dominio público).
+Genera app/assets/mapa_mexico.svg con los límites estatales y el contorno de la República
+Mexicana, a partir de Natural Earth 10 m (dominio público).
 
-Fuente del archivo de entrada (repositorio nvkelso/natural-earth-vector, commit
+El archivo de entrada viene del repositorio nvkelso/natural-earth-vector (commit
 117488dc884bad03366ff727eca013e434615127, 2022-05-05):
   geojson/ne_10m_admin_1_states_provinces.geojson  (estados de México: features con adm0_a3 = MEX)
 Licencia: dominio público (https://www.naturalearthdata.com/about/terms-of-use/).
@@ -10,16 +10,16 @@ Licencia: dominio público (https://www.naturalearthdata.com/about/terms-of-use/
 Uso (desde la raíz del repositorio):
   PYTHONDONTWRITEBYTECODE=1 python app/tools/construir_mapa.py RUTA_ADMIN1_10M
 
-Capas del SVG (las dos usan exactamente las mismas coordenadas, así que no hay trazos dobles):
-  1. Silueta del país: los mismos anillos rellenos y con trazo de 1.4 unidades. Solo se ve un
-     halo de unas 0.7 unidades por fuera de la costa, que es el contorno del país.
-  2. Estados: relleno papel-2 y trazo de 0.6 unidades, que cubre la silueta y dibuja los límites
-     estatales y la costa.
-Islas: se descartan los anillos con área menor a AREA_MIN_GRADOS2 (grados²). Son pequeñas,
-dibujadas con trazo se ven como manchas oscuras. Se pierden Cozumel, Isla Mujeres, Isla de
-Holbox, Islas Marías y similares; el contorno del continente y de Baja California se conserva.
+El SVG tiene dos capas con exactamente las mismas coordenadas, para que no haya trazos dobles:
+  1. La silueta del país: los mismos anillos rellenos y con trazo de 1.4 unidades. Solo se ve
+     un halo de unas 0.7 unidades por fuera de la costa, que es el contorno del país.
+  2. Los estados: relleno papel-2 y trazo de 0.6 unidades. Tapa la silueta y dibuja los
+     límites estatales y la costa.
+Islas: se descartan los anillos con área menor a AREA_MIN_GRADOS2 (grados²). Son muy
+pequeñas y con trazo se ven como manchas oscuras. Se pierden Cozumel, Isla Mujeres, Isla de
+Holbox, Islas Marías y parecidas; el contorno del continente y de Baja California se conserva.
 
-Solo dibuja el contorno como fondo de contexto. No ubica territorios.
+Solo es el contorno como fondo de contexto; no ubica territorios.
 """
 
 import json
@@ -35,12 +35,12 @@ LAT_MIN, LAT_MAX = 14.4, 32.8
 ESCALA_X = math.cos(math.radians(23.0))   # corrección de longitud a latitud media
 TOLERANCIA_GRADOS = 0.008                 # ≈ 0.9 km
 UNIDADES_POR_GRADO = 10                   # coordenadas enteras en décimas de grado
-AREA_MIN_GRADOS2 = 0.05                   # anillos más pequeños (islas) se descartan
+AREA_MIN_GRADOS2 = 0.05                   # los anillos más pequeños (islas) se descartan
 
 GROSOR_PAIS = 1.4                         # unidades del viewBox (≈ 1.6 px a 331 px de ancho)
 GROSOR_ESTADOS = 0.6                      # ≈ 0.7 px a 331 px de ancho
 
-# Paleta del proyecto (app/css/estilo.css)
+# Colores de la paleta de app/css/estilo.css
 RELLENO_ESTADOS = "#e2e7e2"   # papel-2
 TRAZO_ESTADOS = "#aebbb6"     # filo
 TRAZO_PAIS = "#3c4e61"        # tinta-suave
@@ -51,7 +51,7 @@ def proyectar(lon, lat):
 
 
 def area_anillo(anillo):
-    """Área en grados² (fórmula del polígono de lazo sobre lon/lat)."""
+    """Área en grados² con la fórmula de los zapatos (shoelace) sobre lon/lat."""
     a = 0.0
     for (x1, y1), (x2, y2) in zip(anillo, anillo[1:] + anillo[:1]):
         a += x1 * y2 - x2 * y1
@@ -68,7 +68,7 @@ def distancia_al_segmento(p, a, b):
 
 
 def rdp(puntos, tol):
-    """Ramer-Douglas-Peucker iterativo. Conserva los extremos."""
+    """Ramer-Douglas-Peucker, iterativo. Conserva los extremos."""
     if len(puntos) < 3:
         return puntos
     keep = [False] * len(puntos)

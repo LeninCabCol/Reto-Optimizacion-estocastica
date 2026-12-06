@@ -1,13 +1,13 @@
 /*
- * Modelo del portafolio: un escenario por grupo (22 grupos), indicadores de Revenue, Volume,
- * Value Share y WPI. Los datos se leen de window.DATOS (app/datos/datos.js).
+ * Modelo del portafolio: un escenario por grupo (22 grupos) y los indicadores de Revenue,
+ * Volume, Value Share y WPI. Los datos salen de window.DATOS (app/datos/datos.js).
  *
  *   R(x)   = Σ_g R_{g,e_g}
  *   V(x)   = Σ_g V_{g,e_g}
  *   VS(x)  = R(x) / Σ_g RM_{g,e_g}
  *   WPI(x) = 100 · Σ_g num_{g,e_g} / R(x)
  *
- * Una solución es un arreglo de G índices globales de fila (uno por grupo, orden canónico).
+ * Una solución es un arreglo de G índices globales de fila, uno por grupo y en el orden de los grupos.
  */
 (function (global) {
   "use strict";
@@ -43,12 +43,12 @@
   const V0 = D.base.V0;
   const VS0 = D.base.VS0;
 
-  // Escenario base de cada grupo (sin cambio de precio; inicio del recocido)
+  // Escenario base de cada grupo (sin cambio de precio); de ahí arranca el recocido
   function baseX() {
     return D.grupos.map((grupo, g) => filas[g][grupo.base]);
   }
 
-  // Suma de acumuladores (ΣR, ΣV, Σnum, ΣRM) de una solución, desde cero
+  // Calcula desde cero los acumuladores (ΣR, ΣV, Σnum, ΣRM) de una solución
   function sumas(x) {
     let sR = 0;
     let sV = 0;
@@ -64,7 +64,7 @@
     return { sR, sV, sN, sRM };
   }
 
-  // Indicadores exactos del portafolio (mismas fórmulas que src/evaluate.py)
+  // Indicadores exactos del portafolio, con las mismas fórmulas de src/evaluate.py
   function evaluar(x) {
     const s = sumas(x);
     return {
@@ -80,7 +80,7 @@
     return Math.max(0, T - wpi, wpi - (T + 1));
   }
 
-  // Convierte IDs de escenario (uno por grupo) en índices globales
+  // Pasa los IDs de escenario (uno por grupo) a índices globales
   function xDesdeIds(ids) {
     return ids.map((id, g) => {
       const i = indicePorId[g].get(id);
@@ -91,7 +91,7 @@
     });
   }
 
-  // Convierte índices globales en IDs de escenario
+  // Pasa los índices globales a IDs de escenario
   function idsDesdeX(x) {
     const ids = new Array(G);
     for (let g = 0; g < G; g++) {

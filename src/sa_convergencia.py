@@ -1,10 +1,10 @@
 """
 Trayectoria de convergencia del recocido simulado por etapas.
 
-Corre la cascada con registro de trayectoria (cada 1,000 iteraciones: temperatura, valor
-actual del indicador de la etapa y mejor valor factible hasta ese punto) para el orden
-R>V>VS, θ = 10 %, T ∈ {3, 5} y las semillas 0 a 29. Registrar no consume números
-aleatorios: las soluciones finales deben ser idénticas a las de `exp_sa_corridas.csv`.
+Corre la cascada guardando la trayectoria (cada 1,000 iteraciones: la temperatura, el valor
+actual del indicador de la etapa y el mejor valor factible hasta ese punto) para el orden
+R>V>VS, θ = 10 %, T ∈ {3, 5} y las semillas 0 a 29. Anotar la trayectoria no gasta números
+aleatorios, así que las soluciones finales tienen que ser las mismas de `exp_sa_corridas.csv`.
 
 Salida: results/exp_sa_convergencia.csv
   columnas: orden, T_pp, semilla, etapa, iteracion, temperatura, f_actual,

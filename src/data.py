@@ -1,8 +1,9 @@
 """
 Datos (Entregable 2, método jerárquico).
 
-Lee los dos CSV del reto (copias en data/raw/, sin modificar), valida la
-estructura y agrega cada escenario de precio a los indicadores del portafolio:
+Lee los dos CSV del reto (copias en data/raw/, que no se tocan), revisa que
+tengan la estructura esperada y resume cada escenario de precio en los
+indicadores del portafolio:
 
     R  = Σ_i p_i,s · q_i,s           (ingreso del escenario, decisión D1)
     V  = Σ_i q_i,s                   (volumen del escenario)
@@ -10,12 +11,12 @@ estructura y agrega cada escenario de precio a los indicadores del portafolio:
     δ  = p_i,s / p⁰_i − 1
     RM = R / VS                      (mercado estimado, decisión D4)
 
-Además calcula los valores base por grupo (precio_base y volumen_base):
-R0_g, V0_g, VS0_g, RM0_g.
+También calcula los valores base de cada grupo (con precio_base y volumen_base):
+R0_g, V0_g, VS0_g y RM0_g.
 
-Orden canónico de los grupos (es el orden del vector x en todo el proyecto):
-alfabético por (id_optimizacion, territorio, categoria). El índice `g` va de 0 a G−1.
-Dentro de cada grupo, los escenarios se ordenan por su ID `escenario` ascendente.
+Los grupos van en orden alfabético por (id_optimizacion, territorio, categoria) y
+ese es el orden del vector x en todo el proyecto. El índice `g` va de 0 a G−1.
+Dentro de cada grupo, los escenarios se ordenan por el ID `escenario`.
 
 Salida: data/processed/escenarios_agregados.csv (una fila por escenario).
 
@@ -27,9 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# ---------------------------------------------------------------------------
-# Rutas (relativas a este archivo, para que funcione desde cualquier carpeta)
-# ---------------------------------------------------------------------------
+# Las rutas salen de la ubicación de este archivo para que el script corra desde cualquier carpeta
 RAIZ = Path(__file__).resolve().parents[1]
 RUTA_RESULTADOS = RAIZ / "data" / "raw" / "Resultados de Optimizacion.csv"
 RUTA_RESUMEN = RAIZ / "data" / "raw" / "Resumen de Escenarios.csv"
@@ -39,10 +38,10 @@ RUTA_SALIDA = RAIZ / "data" / "processed" / "escenarios_agregados.csv"
 LLAVE_GRUPO = ["id_optimizacion", "territorio", "categoria"]
 LLAVE_ESCENARIO = LLAVE_GRUPO + ["escenario"]
 
-# Umbral para decidir si un escenario no cambia ningún precio (escenario base, D7)
+# Por debajo de este valor se considera que el escenario no cambia ningún precio (escenario base, D7)
 TOL_CAMBIO = 1e-9
 
-# Valores de aceptación de la construcción de datos
+# Cifras que tiene que reproducir la construcción; main() las compara al final
 ACEPTACION = {
     "grupos": 22,
     "escenarios": 6535,
@@ -61,47 +60,47 @@ def leer_csv():
 
 def validar(resultados, resumen):
     """
-    Revisa la estructura de los datos. Si algo falla, lanza ValueError con el motivo.
-    Las validaciones verifican la integridad de los datos del reto.
+    Revisa que los datos tengan la estructura esperada. Si algo no cuadra,
+    lanza un ValueError que dice qué fue.
     """
-    # 1. Sin valores faltantes en las columnas que usamos
+    # 1. Que no falte nada en las columnas que usamos
     columnas = ["precio_base", "precio_simulado", "volumen_base", "volumen_opt",
                 "value_share_base", "value_share_opt"]
     if resultados[columnas].isna().any().any():
         raise ValueError("Hay valores NaN en las columnas numéricas de Resultados.")
 
-    # 2. Sin filas duplicadas producto × escenario dentro de un grupo
+    # 2. Que no haya filas repetidas de producto × escenario dentro de un grupo
     dup = resultados.duplicated(LLAVE_ESCENARIO + ["id_producto"]).sum()
     if dup != 0:
         raise ValueError(f"Hay {dup} filas duplicadas producto × escenario.")
 
-    # 3. Value Share constante dentro de cada escenario y mayor que cero
+    # 3. El Value Share debe ser el mismo en todo el escenario y mayor que cero
     vs_unicos = resultados.groupby(LLAVE_ESCENARIO)["value_share_opt"].nunique().max()
     if vs_unicos > 1:
         raise ValueError("value_share_opt no es constante dentro de algún escenario.")
     if (resultados["value_share_opt"] <= 0).any():
         raise ValueError("Hay value_share_opt ≤ 0 (el mercado estimado no se puede calcular).")
 
-    # 4. value_share_base constante dentro de cada grupo
+    # 4. value_share_base debe ser el mismo en todo el grupo
     vs0_unicos = resultados.groupby(LLAVE_GRUPO)["value_share_base"].nunique().max()
     if vs0_unicos > 1:
         raise ValueError("value_share_base no es constante dentro de algún grupo.")
 
-    # 5. precio_base y volumen_base constantes por producto dentro de cada grupo
-    #    (así el ingreso base del grupo no depende del escenario)
+    # 5. precio_base y volumen_base no deben cambiar entre escenarios del mismo grupo
+    #    (si no, el ingreso base del grupo dependería del escenario)
     for col in ["precio_base", "volumen_base"]:
         n = resultados.groupby(LLAVE_GRUPO + ["id_producto"])[col].nunique().max()
         if n > 1:
             raise ValueError(f"{col} no es constante por producto dentro de un grupo.")
 
-    # 6. Todos los escenarios de un grupo contienen los mismos productos
+    # 6. Todos los escenarios de un grupo traen los mismos productos
     conjuntos = resultados.groupby(LLAVE_ESCENARIO)["id_producto"].apply(frozenset)
     conjuntos = conjuntos.reset_index(name="productos")
     n_conj = conjuntos.groupby(LLAVE_GRUPO)["productos"].nunique().max()
     if n_conj > 1:
         raise ValueError("Hay grupos cuyos escenarios no tienen los mismos productos.")
 
-    # 7. Resumen de Escenarios debe tener exactamente las mismas llaves de escenario
+    # 7. Resumen de Escenarios tiene que traer las mismas llaves de escenario
     llaves_res = set(map(tuple, resultados[["territorio", "categoria", "escenario"]]
                          .drop_duplicates().itertuples(index=False, name=None)))
     llaves_sum = set(map(tuple, resumen[["territorio", "categoria", "escenario"]]
@@ -113,19 +112,20 @@ def validar(resultados, resumen):
 
 def construir_escenarios(resultados):
     """
-    Agrega la tabla producto × escenario a una fila por escenario y calcula
-    los valores base por grupo. Devuelve un DataFrame ordenado de forma canónica.
+    Pasa la tabla producto × escenario a una fila por escenario y calcula los
+    valores base de cada grupo. Devuelve un DataFrame en el orden de los grupos
+    descrito arriba.
     """
     r = resultados.copy()
 
-    # Cambio relativo de precio por producto (δ) y términos del ingreso
+    # Cambio relativo de precio de cada producto (δ) y sus términos del ingreso
     r["delta"] = r["precio_simulado"] / r["precio_base"] - 1
     r["abs_delta"] = r["delta"].abs()
     r["ingreso"] = r["precio_simulado"] * r["volumen_opt"]          # p·q (escenario)
     r["num_i"] = r["delta"] * r["ingreso"]                          # δ·p·q
     r["ingreso_base"] = r["precio_base"] * r["volumen_base"]        # p⁰·q⁰ (base)
 
-    # Agregación por escenario
+    # Una fila por escenario
     esc = r.groupby(LLAVE_ESCENARIO, sort=True).agg(
         R=("ingreso", "sum"),
         V=("volumen_opt", "sum"),
@@ -138,7 +138,7 @@ def construir_escenarios(resultados):
     esc["es_base"] = esc["max_abs_delta"] <= TOL_CAMBIO
     esc = esc.drop(columns=["max_abs_delta"])
 
-    # Valores base por grupo: un valor por producto único del grupo
+    # Valores base del grupo: se cuenta cada producto una sola vez
     prod_base = r.drop_duplicates(LLAVE_GRUPO + ["id_producto"])
     base_grupo = prod_base.groupby(LLAVE_GRUPO, sort=True).agg(
         R0_g=("ingreso_base", "sum"),
@@ -150,7 +150,7 @@ def construir_escenarios(resultados):
     esc = esc.merge(base_grupo, on=LLAVE_GRUPO, how="left", validate="many_to_one")
     esc["RM"] = esc["R"] / esc["VS"]   # D4: RM_g,s = R_g,s / VS_g,s
 
-    # Índice canónico de grupo g (orden alfabético por llave de grupo)
+    # Índice g de cada grupo (orden alfabético de la llave)
     orden_grupos = base_grupo[LLAVE_GRUPO].reset_index(drop=True)
     orden_grupos["g"] = np.arange(len(orden_grupos))
     esc = esc.merge(orden_grupos, on=LLAVE_GRUPO, how="left", validate="many_to_one")
@@ -179,7 +179,7 @@ def main():
     validar(resultados, resumen)
     esc = construir_escenarios(resultados)
 
-    # ---- Verificación de aceptación ----
+    # Comprobamos que salgan las cifras esperadas
     n_grupos = esc["g"].nunique()
     n_esc = len(esc)
     base = valores_base(esc)

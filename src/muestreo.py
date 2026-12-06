@@ -1,15 +1,15 @@
 """
 Distribución de soluciones factibles e infactibles (Monte Carlo).
 
-Diseño:
-  * Muestreo UNIFORME e INDEPENDIENTE de un escenario por grupo (cada escenario de un
-    grupo tiene la misma probabilidad). Es una elección de diseño: los datos no traen
-    probabilidades de elección.
-  * N = 10^7 soluciones, en bloques, con semilla fija (SEMILLA_MUESTREO).
-  * Para cada WPI objetivo T en {0,…,5}: proporción factible con intervalo de Wilson al 95 %;
-    histograma del WPI; media, desviación y percentiles de R/R0, V/V0 y VS, para todas las
-    muestras y para las factibles (portafolios factibles solamente).
-  * Comparación con el óptimo exacto (máximo de Revenue por T).
+Cómo se hace:
+  * Se muestrea un escenario por grupo, de forma uniforme e independiente (todos los
+    escenarios de un grupo son igual de probables). Es una decisión nuestra: los datos no
+    traen probabilidades de elección.
+  * N = 10^7 soluciones, en bloques y con semilla fija (SEMILLA_MUESTREO).
+  * Para cada WPI objetivo T en {0,…,5}: proporción factible con intervalo de Wilson al
+    95 %, histograma del WPI, y media, desviación y percentiles de R/R0, V/V0 y VS, tanto
+    en todas las muestras como solo en las factibles.
+  * Comparación con el óptimo exacto (el máximo de Revenue por T).
 
 Resultados (carpeta results/ y docs/figuras/):
   montecarlo_factibilidad.csv, montecarlo_resumen.csv,
@@ -27,13 +27,13 @@ from evaluate import Evaluador
 RUTA_RESULTADOS = RAIZ / "results"
 RUTA_FIGURAS = RAIZ / "docs" / "figuras"
 
-SEMILLA_MUESTREO = 20261127          # semilla fija (fecha del proyecto, 2026-11-27)
+SEMILLA_MUESTREO = 20261127          # semilla fija (la fecha en que se hizo, 2026-11-27)
 N_MUESTRAS = 10 ** 7                 # N = 10^7
-TAMANO_BLOQUE = 250_000              # tamaño de bloque en memoria
+TAMANO_BLOQUE = 250_000              # muestras que se procesan a la vez, para no llenar la memoria
 T_VALORES = [0, 1, 2, 3, 4, 5]
 Z95 = 1.959963984540054              # cuantil normal 97.5 % (IC de Wilson al 95 %)
 
-# Referencia de un cálculo previo: proporción factible con 200,000 muestras, para comparar
+# Proporción factible de un cálculo anterior con 200,000 muestras, para comparar
 REFERENCIA_200K = {0: 0.0001, 1: 0.174, 2: 0.688, 3: 0.134, 4: 0.0037, 5: 0.00001}
 
 PERCENTILES = [1, 5, 25, 50, 75, 95, 99]
@@ -50,9 +50,9 @@ def intervalo_wilson(k, n, z=Z95):
 
 def muestrear(ev, n=N_MUESTRAS, semilla=SEMILLA_MUESTREO, bloque=TAMANO_BLOQUE):
     """
-    Genera n soluciones aleatorias (un escenario uniforme por grupo) y evalúa cada una.
+    Genera n soluciones al azar (un escenario uniforme por grupo) y evalúa cada una.
     Devuelve un diccionario de arreglos (float32) con WPI, R/R0, V/V0 y VS, y un arreglo
-    `pertenencia` (uint8) en el que el bit k indica que la muestra cae en la ventana [k, k+1].
+    `pertenencia` (uint8) donde el bit k indica que la muestra cae en la ventana [k, k+1].
     """
     rng = np.random.default_rng(semilla)
     wpi = np.empty(n, dtype=np.float32)
@@ -75,14 +75,14 @@ def muestrear(ev, n=N_MUESTRAS, semilla=SEMILLA_MUESTREO, bloque=TAMANO_BLOQUE):
         vr[pos:pos + m] = v["V"] / ev.V0
         vs[pos:pos + m] = v["VS"]
         for k in T_VALORES:
-            en_ventana = (w >= k) & (w <= k + 1)           # comparación en float64
+            en_ventana = (w >= k) & (w <= k + 1)           # se compara en float64
             pertenencia[pos:pos + m] |= (en_ventana.astype(np.uint8) << k)
         pos += m
     return {"WPI": wpi, "R_R0": rr, "V_V0": vr, "VS": vs, "pertenencia": pertenencia}
 
 
 def resumen(valores):
-    """n, media, desviación y percentiles de un arreglo (en float64)."""
+    """n, media, desviación y percentiles de un arreglo, calculados en float64."""
     x = np.asarray(valores, dtype=np.float64)
     pct = np.percentile(x, PERCENTILES) if len(x) else [np.nan] * len(PERCENTILES)
     fila = {"n": len(x),
@@ -94,16 +94,16 @@ def resumen(valores):
 
 
 def mascara(muestra, T):
-    """Muestras cuyo WPI cae en la ventana [T, T+1]."""
+    """Máscara de las muestras cuyo WPI cae en la ventana [T, T+1]."""
     return (muestra["pertenencia"] >> T) & 1 == 1
 
 
 def tabla_resumen(muestra):
-    """Estadísticos de R/R0, V/V0, VS y WPI para todas, infactibles y factibles por T."""
+    """Estadísticos de R/R0, V/V0, VS y WPI en todas las muestras y, por cada T, en las factibles y las infactibles."""
     metricas = {"R_R0": "R/R0", "V_V0": "V/V0", "VS": "VS", "WPI": "WPI_pp"}
     subconjuntos = [("todas", np.ones(len(muestra["WPI"]), dtype=bool))]
     for T in T_VALORES:
-        # Factibles para T (WPI dentro de [T, T+1]) e infactibles para T (el complemento)
+        # Factibles: WPI dentro de [T, T+1]. Infactibles: todo lo demás
         subconjuntos.append((f"factible_T{T}", mascara(muestra, T)))
         subconjuntos.append((f"infactible_T{T}", ~mascara(muestra, T)))
 
@@ -117,7 +117,7 @@ def tabla_resumen(muestra):
 
 
 def histograma_wpi(muestra, ancho=0.1, maximo=8.0):
-    """Conteos del WPI en intervalos de `ancho` pp (de 0 a `maximo`)."""
+    """Cuenta cuántas muestras caen en cada intervalo de `ancho` pp, de 0 a `maximo`."""
     bordes = np.arange(0.0, maximo + ancho / 2, ancho)
     conteos, _ = np.histogram(muestra["WPI"].astype(np.float64), bins=bordes)
     total = len(muestra["WPI"])
@@ -126,7 +126,7 @@ def histograma_wpi(muestra, ancho=0.1, maximo=8.0):
 
 
 def graficar_histograma(hist, ruta):
-    """Figura del histograma del WPI (usa matplotlib en modo no interactivo)."""
+    """Dibuja el histograma del WPI (matplotlib sin ventana, solo guarda la imagen)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -157,11 +157,11 @@ def main():
     n = len(muestra["WPI"])
     print(f"Muestras: {n:,} (semilla {SEMILLA_MUESTREO}, bloques de {TAMANO_BLOQUE:,})")
 
-    # Óptimo exacto (máximo de Revenue por T), para comparar
+    # Máximo de Revenue exacto por T, para comparar
     ref_R = pd.read_csv(RUTA_RESULTADOS / "max_revenue_exacto.csv")
     ref_R = ref_R.set_index("T_pp")["R_sobre_R0"]
 
-    # ---- Proporción factible con Wilson ----
+    # Proporción factible con su intervalo de Wilson
     filas = []
     for T in T_VALORES:
         sel = mascara(muestra, T)
@@ -185,7 +185,7 @@ def main():
               f"vs óptimo {ref_R[T]:.5f}")
     pd.DataFrame(filas).to_csv(RUTA_RESULTADOS / "montecarlo_factibilidad.csv", index=False)
 
-    # ---- Estadísticos y histograma ----
+    # Estadísticos e histograma
     tabla_resumen(muestra).to_csv(RUTA_RESULTADOS / "montecarlo_resumen.csv", index=False)
     hist = histograma_wpi(muestra)
     hist.to_csv(RUTA_RESULTADOS / "montecarlo_histograma_wpi.csv", index=False)

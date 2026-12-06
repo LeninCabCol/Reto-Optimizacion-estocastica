@@ -2,9 +2,9 @@
 Experimentos con el recocido simulado por etapas: 30 ejecuciones independientes por caso.
 
 Para cada orden de prioridad (R>V>VS y V>R>VS), θ = 10 % y cada WPI objetivo T, corre la
-cascada con las semillas 0 a 29 (las mismas de `sa_corridas.csv`; el recocido es
-determinista con la semilla, así que las soluciones deben coincidir con las ya validadas).
-Los tiempos se miden de uno en uno, sin registrar trayectorias.
+cascada con las semillas 0 a 29, las mismas de `sa_corridas.csv`. Con una semilla dada el
+recocido da siempre lo mismo, así que las soluciones tienen que coincidir con las que ya se
+validaron. Los tiempos se miden de uno en uno y sin guardar trayectorias.
 
 Salidas:
   results/exp_sa_corridas.csv    una fila por corrida.
@@ -14,13 +14,13 @@ Salidas:
                                  exacto (results/exp_exacto_cascada.csv) por indicador.
   results/exp_sa_parametros.csv  parámetros del recocido.
 
-"Mejor" y "peor" con resultados vectoriales: orden lexicográfico de la cascada del orden
-de prioridad (primero el indicador de nivel 1, luego el de nivel 2, luego VS), entre las
-corridas factibles. Siempre se reporta también la media.
+Como el resultado tiene varios indicadores, "mejor" y "peor" se deciden en orden
+lexicográfico según la prioridad (primero el indicador del nivel 1, luego el del nivel 2 y
+al final VS), entre las corridas factibles. La media se reporta siempre.
 
-Gap por indicador: |Z_exacto − Z_recocido| / |Z_exacto| × 100 (valor absoluto) y la
-versión firmada (Z_exacto − Z_recocido)/|Z_exacto| × 100: positiva = el recocido queda
-por debajo del exacto (misma convención del Entregable 2).
+Gap por indicador: |Z_exacto − Z_recocido| / |Z_exacto| × 100 (valor absoluto) y la versión
+firmada (Z_exacto − Z_recocido)/|Z_exacto| × 100, donde un valor positivo quiere decir que
+el recocido queda por debajo del exacto (igual que en el Entregable 2).
 
 Ejecución: python src/sa_registro.py
 """
@@ -42,7 +42,7 @@ INDICADORES = {"R": "R_sobre_R0", "V": "V_sobre_V0", "VS": "VS"}
 
 
 def lambda_calibrado():
-    """λ elegido en la calibración (mismo criterio que `sa.main`)."""
+    """λ que salió de la calibración (con el mismo criterio de `sa.main`)."""
     t = pd.read_csv(RUTA_RESULTADOS / "sa_calibracion_lambda.csv")
     elegido = t.sort_values(["tasa_factible", "error_abs_VS_medio"],
                             ascending=[False, True]).iloc[0]
@@ -65,7 +65,7 @@ def correr(ctx, lam):
 
 
 def orden_lexicografico(df, orden):
-    """Índices ordenados de mejor a peor según la jerarquía del orden de prioridad."""
+    """Índices de mejor a peor según la jerarquía del orden de prioridad."""
     a, b = orden.split(">")[0], orden.split(">")[1]
     cols = [INDICADORES[a], INDICADORES[b], "VS"]
     return df.sort_values(cols, ascending=False).index

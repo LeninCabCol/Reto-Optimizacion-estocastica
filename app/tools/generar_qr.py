@@ -1,7 +1,7 @@
 """
 Genera app/assets/qr.svg con el enlace público de la demostración.
 
-Requiere la biblioteca segno (pip install segno).
+Necesita la biblioteca segno (pip install segno).
 
 Uso (desde la raíz del repositorio):
   PYTHONDONTWRITEBYTECODE=1 python app/tools/generar_qr.py https://EJEMPLO.vercel.app

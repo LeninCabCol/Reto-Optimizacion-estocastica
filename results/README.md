@@ -1,6 +1,6 @@
-# Resultados — qué script produce cada archivo
+# Resultados: qué script produce cada archivo
 
-Todos los scripts se corren desde la carpeta del repo, con `python src/<script>.py`. Las semillas están en el código. Cada script lee solo `data/raw/` (sin modificarlo) y escribe en `data/processed/`, `results/` o `docs/figuras/`.
+Los scripts se corren desde la carpeta del repo con `python src/<script>.py`, y las semillas están en el código. Lo único que leen de los datos originales es `data/raw/`, sin modificarlo, y escriben en `data/processed/`, `results/` o `docs/figuras/`.
 
 | Archivo | Script | Contenido |
 |---|---|---|
@@ -32,8 +32,8 @@ Todos los scripts se corren desde la carpeta del repo, con `python src/<script>.
 | `mc_margen_seleccion.csv` | `src/margen_seguridad.py` | Margen de seguridad evaluado por orden, T y método: probabilidad mínima sobre ρ con σ = 10 %, costo en Revenue y margen elegido |
 | `mc_margen_soluciones.csv` | `src/margen_seguridad.py` | Las 24 soluciones elegidas con margen, evaluadas con ruido en el volumen (144 filas) |
 | `mc_verificacion.csv` | `src/verificar_montecarlo.py` | Resultados de las pruebas A1–A10 (ruido en el volumen) y B1–B5 (margen de seguridad) |
-| `exp_linea_base_hashes.csv` | `src/linea_base.py` | Suma SHA-256 de los archivos validados antes de los experimentos de entrega (para comprobar que no cambiaron) |
-| `exp_entorno.csv` | `src/entorno.py` | Computadora y software con los que se midieron los tiempos; lo no verificado se marca como tal |
+| `exp_linea_base_hashes.csv` | `src/linea_base.py` | Suma SHA-256 de los archivos validados antes de los experimentos de entrega, para comprobar que no cambiaron |
+| `exp_entorno.csv` | `src/entorno.py` | Computadora y software con los que se midieron los tiempos; lo que no se pudo verificar está marcado |
 | `exp_instancias.csv` | `src/instancias.py` | Tamaño de cada instancia: I1 real, I2 e I3 sintéticas (10× y 100×) y subinstancias reales S1 a S6 |
 | `exp_exacto_registro.csv` | `src/exacto_registro.py` | Cada MILP de la cascada exacta: estado, tiempo, brecha y cota reportados por HiGHS (84 filas: 80 óptimos y 4 infactibles). Brecha relativa máxima reportada por HiGHS en los óptimos: 1.47e-08 (dos casos por encima de 1e-9: 1.47e-08 y 3.43e-09; la prueba E3b usa como criterio ≤ 1e-6). Los tiempos son de esta corrida (equipo en `exp_entorno.csv`); `cascada_exacta.csv` registra otros tiempos, medidos en otro momento y condición, y no se comparan |
 | `exp_exacto_cascada.csv` | `src/exacto_registro.py` | Cascada exacta sin caché, T = 0 a 8 y ambos órdenes: valores, tiempos, umbrales y productos afectados. Los tiempos son de esta corrida (ver la nota de `exp_exacto_registro.csv`) |
@@ -77,15 +77,15 @@ Todos los scripts se corren desde la carpeta del repo, con `python src/<script>.
 - Ruido en el volumen (`src/montecarlo.py`): `SEMILLA_RUIDO = 20261129`, N = 10⁵ simulaciones por solución y configuración, σ ∈ {5 %, 10 %}, ρ ∈ {0, 0.5, 1} (correlación dentro de cada grupo territorio–categoría).
 - Margen de seguridad (`src/margen_seguridad.py`): márgenes {0, 0.05, 0.10, 0.15, 0.20, 0.30} pp en ambos extremos de la ventana; probabilidad objetivo 0.95 sobre ρ con σ = 10 %.
 
-- Experimentos de entrega: recocido y genético con semillas 0 a 29 (`exp_*`); réplicas sintéticas I2 e I3 con la semilla 20261128 (`src/escala.py`); ruido en el volumen con N = 1,000 en `src/montecarlo_1000.py`, semilla base 20261129 y familia (tipo) 3, distinta de las tres usadas con N = 100,000. La lista completa está en `exp_semillas.csv`.
+- Experimentos de entrega: recocido y genético con semillas 0 a 29 (`exp_*`); réplicas sintéticas I2 e I3 con la semilla 20261128 (`src/escala.py`); ruido en el volumen con N = 1,000 en `src/montecarlo_1000.py`, con semilla base 20261129 y familia (tipo) 3, distinta de las tres que se usaron con N = 100,000. La lista completa está en `exp_semillas.csv`.
 
-Los archivos `mc_ruido_*` y `mc_margen_*` corresponden al ruido normal en el volumen (los `montecarlo_*` son del muestreo de soluciones aleatorias). Con ruido de media cero, el valor esperado de Revenue y Volume coincide con el determinista; el ruido aporta dispersión y probabilidad de cumplir el WPI.
+Los archivos `mc_ruido_*` y `mc_margen_*` son del ruido normal en el volumen; los `montecarlo_*` son del muestreo de soluciones aleatorias. Como el ruido tiene media cero, el valor esperado de Revenue y Volume es el mismo que el determinista. Lo que aporta el ruido es la dispersión y la probabilidad de cumplir el WPI.
 
 ## Experimentos de entrega (archivos `exp_*`)
 
-Se corren desde la carpeta del repo con `PYTHONDONTWRITEBYTECODE=1 python src/<script>.py`, en este orden (cada uno lee los archivos del anterior que necesita). Los scripts de recocido, MILP y escalabilidad miden tiempos y deben correr de uno en uno, sin otros procesos pesados. Todas las semillas están en `exp_semillas.csv`.
+Se corren desde la carpeta del repo con `PYTHONDONTWRITEBYTECODE=1 python src/<script>.py`, en este orden, porque cada uno lee lo que necesita del anterior. Los de recocido, MILP y escalabilidad miden tiempos, así que hay que correrlos de uno en uno y sin otros procesos pesados. Las semillas están todas en `exp_semillas.csv`.
 
-| Orden | Script | Tiempo de pared medido en esta computadora |
+| Orden | Script | Tiempo de pared en la computadora del equipo |
 |---|---|---|
 | 1 | `linea_base.py guardar` y `entorno.py`, `instancias.py` | segundos (no medido) |
 | 2 | `exacto_registro.py` | 117 s |
@@ -97,16 +97,16 @@ Se corren desde la carpeta del repo con `PYTHONDONTWRITEBYTECODE=1 python src/<s
 | 7 | `comparacion_final.py`, `solucion_final.py`, `figuras_experimentos.py` | segundos (no medido) |
 | 8 | `verificar_experimentos.py` | segundos (no medido) |
 
-`montecarlo_1000.py` y `solucion_final.py` necesitan `data/raw/` (los CSV originales, confidenciales y no incluidos en el repo). `solucion_final.py` escribe además un detalle por producto en la carpeta `salidas_locales/` (fuera del repo), que no se debe subir.
+`montecarlo_1000.py` y `solucion_final.py` necesitan `data/raw/`, es decir, los CSV originales, que son confidenciales y no están en el repo. `solucion_final.py` también escribe un detalle por producto en `salidas_locales/`, fuera del repo, y esa carpeta no se debe subir.
 
-Los CSV con tiempos (`exp_exacto_*`, `exp_sa_*`, `exp_ga_*`, `exp_escalabilidad.csv`) cambian de una corrida a otra en las columnas de tiempo; las soluciones y los valores no.
+En los CSV con tiempos (`exp_exacto_*`, `exp_sa_*`, `exp_ga_*`, `exp_escalabilidad.csv`) las columnas de tiempo cambian de una corrida a otra; las soluciones y los valores, no.
 
 ## Reproducibilidad
 
-Los CSV de la cascada exacta y de la factibilidad se generaron dos veces y son idénticos, salvo la columna `tiempo_s` (tiempos de cómputo). Los resultados de Monte Carlo se generaron con semilla fija; no se volvieron a generar en una segunda corrida independiente.
+Los CSV de la cascada exacta y de la factibilidad se generaron dos veces y salieron idénticos, salvo la columna `tiempo_s`. Los de Monte Carlo se generaron con semilla fija, pero no se repitieron en una segunda corrida independiente.
 
 ## Calibración del recocido
 
-- **λ₀** = 2 × pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos del máximo de Revenue (`max_revenue_exacto.csv`). Pendiente = 0.0054695 por pp; λ₀ = 0.0109391.
-- **Barrido de λ** en semillas 100–104, caso R > V > VS con θ = 10 %. Criterio fijado antes de correr: (1) tasa de factibilidad de la cascada; (2) en empate, error absoluto medio de VS frente al exacto. Todos los multiplicadores dieron tasa 100 %; el desempate eligió m = 2.
-- **Temperatura inicial T₀** en cada etapa y cada corrida: bisección sobre log10(T₀) para que ~80 % de los movimientos aleatorios desde estados uniformes sean aceptados (criterio de Metropolis). Ejemplo: T₀ = 0.00155 (T = 0) y 0.00132 (T = 3) en la etapa 1 con semilla 0.
+- **λ₀** es 2 veces la pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos del máximo de Revenue (`max_revenue_exacto.csv`). La pendiente es 0.0054695 por pp y λ₀ = 0.0109391.
+- **Barrido de λ** con las semillas 100–104, en el caso R > V > VS con θ = 10 %. El criterio se fijó antes de correr: primero la tasa de factibilidad de la cascada y, si empatan, el error absoluto medio de VS frente al exacto. Todos los multiplicadores dieron 100 % de factibilidad y el desempate eligió m = 2.
+- **Temperatura inicial T₀:** en cada etapa y en cada corrida se busca, por bisección sobre log10(T₀), que se acepte cerca de 80 % de los movimientos aleatorios desde estados uniformes (criterio de Metropolis). Por ejemplo, en la etapa 1 con la semilla 0, T₀ = 0.00155 con T = 0 y 0.00132 con T = 3.

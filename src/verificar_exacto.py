@@ -2,14 +2,14 @@
 Verificación independiente de los máximos de Revenue por T.
 
 Dos comprobaciones:
-  1. Cota superior por relajación de Lagrange de la ventana superior WPI ≤ T+1:
+  1. Una cota superior por relajación de Lagrange de la ventana superior WPI ≤ T+1:
        L(μ) = Σ_g max_s [ R_s − μ·(num_s − (T+1)/100·R_s) ],   μ ≥ 0
-     Para cualquier x factible, R(x) ≤ L(μ) para todo μ ≥ 0, así que
-     min_μ L(μ) es una COTA SUPERIOR válida del máximo de Revenue. Si coincide con el
-     valor del MILP hasta una brecha pequeña, el MILP está verificado por un método distinto.
-  2. Diagnóstico del valor de referencia previo para T = 0: se vuelve a resolver el
-     MILP con mip_rel_gap = 1e-4 (valor por defecto de HiGHS) para ver si reproduce
-     la cifra de referencia de un cálculo previo (R/R0 = 1.00975, WPI = 0.996).
+     Para cualquier x factible, R(x) ≤ L(μ) con todo μ ≥ 0, así que min_μ L(μ) es una cota
+     superior válida del máximo de Revenue. Si queda muy cerca del valor del MILP, el MILP
+     queda verificado con un método distinto.
+  2. Un diagnóstico del valor de referencia anterior para T = 0: se vuelve a resolver el MILP
+     con mip_rel_gap = 1e-4 (el valor por defecto de HiGHS) para ver si reproduce la cifra
+     del cálculo anterior (R/R0 = 1.00975, WPI = 0.996).
 
 Ejecución: python src/verificar_exacto.py   (escribe results/verificacion_lagrange.csv)
 """
@@ -26,17 +26,17 @@ RUTA_RESULTADOS = RAIZ / "results"
 
 
 def cota_lagrange(ev, T):
-    """min_μ≥0 L(μ) para el máximo de Revenue con la ventana superior de T+1 (pp)."""
+    """Calcula min_μ≥0 L(μ), la cota del máximo de Revenue con el límite superior T+1 (pp)."""
     G = ev.G
     U = T + 1.0
 
     def L(mu):
-        # Para cada escenario: R − μ·(num − U/100·R); el máximo por grupo es separable.
+        # Puntaje de cada escenario: R − μ·(num − U/100·R). Como se separa por grupo, basta el máximo de cada uno.
         puntaje = ev.R - mu * (ev.num - (U / 100.0) * ev.R)
         return float(sum(puntaje[f].max() for f in ev.filas_por_grupo))
 
-    # μ es adimensional (R y num están ambos en MXN). L(μ) es convexa:
-    # buscamos en una malla logarítmica amplia y refinamos alrededor del mínimo.
+    # μ no tiene unidades (R y num están en MXN). L(μ) es convexa, así que se busca en una
+    # malla logarítmica amplia y luego se afina alrededor del mínimo.
     mallas = np.concatenate([[0.0], np.logspace(-8, 4, 600)])
     valores = [L(m) for m in mallas]
     i = int(np.argmin(valores))
@@ -82,8 +82,8 @@ def main():
 
     print("\nBrecha máxima Lagrange vs MILP:", f"{tabla['brecha_relativa'].max():.2e}")
 
-    # Cifra de referencia previa: escenarios con volumen menor que la base (98.3 % vs 98.6 %).
-    # Se compara V_s con V0_g (volumen base del grupo). Estricto: V < V0; no estricto: V ≤ V0.
+    # Escenarios con volumen menor que la base (98.3 % contra 98.6 % de la cifra anterior).
+    # Se compara V_s con V0_g, el volumen base del grupo. Estricto: V < V0; no estricto: V ≤ V0.
     n = len(esc)
     V = esc["V"].to_numpy()
     V0g = esc["V0_g"].to_numpy()

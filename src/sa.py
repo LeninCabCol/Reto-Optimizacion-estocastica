@@ -1,32 +1,32 @@
 """
-Recocido simulado por etapas (método propuesto para la Etapa 2).
+Recocido simulado por etapas (el método que proponemos).
 
-Qué hace:
-  * Una solución es el vector de filas x (un escenario por grupo, orden canónico).
-  * Movimiento: elegir un grupo al azar y cambiar su escenario por uno elegido al azar
-    dentro de ese grupo. Los acumuladores ΣR, ΣV, Σnum, ΣRM se actualizan en O(1).
-  * La cascada se hace POR ETAPAS, una por nivel de la jerarquía. Cada etapa es una
-    búsqueda de recocido independiente, que parte del mejor resultado de la anterior:
-      Etapa 1: maximizar a (primer indicador)           con penalización de la ventana.
-      Etapa 2: maximizar b (segundo indicador)          con a ≥ a_tol.
-      Etapa 3: maximizar VS                             con a ≥ a_tol y b ≥ b_tol.
-    No se usa ninguna comparación con tolerancia dentro de una misma búsqueda.
-  * Restricciones con penalización continua (decisión D6):
+Cómo funciona:
+  * Una solución es el vector de filas x, un escenario por grupo y en el orden de grupos.
+  * Un movimiento elige un grupo al azar y cambia su escenario por otro del mismo grupo,
+    también al azar. Los acumuladores ΣR, ΣV, Σnum y ΣRM se actualizan en O(1).
+  * La cascada va por etapas, una por nivel de la jerarquía. Cada etapa es una búsqueda
+    de recocido independiente que arranca del mejor resultado de la anterior:
+      Etapa 1: maximizar a (primer indicador)    con penalización de la ventana.
+      Etapa 2: maximizar b (segundo indicador)   con a ≥ a_tol.
+      Etapa 3: maximizar VS                      con a ≥ a_tol y b ≥ b_tol.
+    Dentro de una misma búsqueda no se compara nada con tolerancia.
+  * Las restricciones entran con penalización continua (decisión D6):
         Z(x) = f(x) − λ·d(x)
-    f(x) = indicador normalizado de la etapa (R/R0, V/V0 o VS/VS0),
-    d(x) = violación en puntos porcentuales (pp):
+    f(x) es el indicador normalizado de la etapa (R/R0, V/V0 o VS/VS0) y d(x) la
+    violación en puntos porcentuales (pp):
         d = max(0, T − WPI, WPI − (T+1))
           + Σ_umbral max(0, (tol − indicador)/base · 100)     (pp equivalentes)
-  * Se devuelve la MEJOR solución factible visitada (d ≤ 1e-9); nunca una infactible.
+  * Se devuelve la mejor solución factible que se visitó (d ≤ 1e-9). Nunca una infactible.
 
-Calibración (documentada en el reporte, no a ojo):
-  * λ₀ = 2 × pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos de la
-    cascada exacta (ver `lambda_base`). El barrido es λ ∈ {0.5, 1, 2, 5, 10} × λ₀, en semillas de
-    calibración (100–104) distintas de las de evaluación (0–29).
-  * Temperatura inicial T₀: la que hace que ~80 % de los movimientos aleatorios (desde
-    estados uniformes al azar) sean aceptados (criterio de Metropolis). Se calibra por
-    bisección en cada etapa y cada corrida, solo con cantidades internas del SA.
-  * Enfriamiento geométrico de T₀ a 1e-3·T₀ en ITER_POR_ETAPA iteraciones.
+Calibración (con un procedimiento fijo, no a ojo):
+  * λ₀ = 2 × la pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos
+    de la cascada exacta (ver `lambda_base`). Se barre λ ∈ {0.5, 1, 2, 5, 10} × λ₀ con
+    semillas de calibración (100–104), distintas de las de evaluación (0–29).
+  * La temperatura inicial T₀ es la que deja aceptar alrededor de 80 % de los movimientos
+    aleatorios (criterio de Metropolis) desde estados uniformes al azar. Se calibra por
+    bisección en cada etapa de cada corrida, solo con cantidades internas del recocido.
+  * El enfriamiento es geométrico, de T₀ a 1e-3·T₀ en ITER_POR_ETAPA iteraciones.
 
 Ejecución: python src/sa.py   (calibra λ, corre 30 semillas y escribe results/sa_*.csv)
 """
@@ -46,7 +46,7 @@ ORDENES = [("R", "V", "VS"), ("V", "R", "VS")]
 THETAS = [0.0, 0.05, 0.10, 0.20]
 T_VALORES = [0, 1, 2, 3, 4, 5]
 SEMILLAS_EVALUACION = list(range(30))          # 0 a 29
-SEMILLAS_CALIBRACION = list(range(100, 105))   # distintas de las de evaluación
+SEMILLAS_CALIBRACION = list(range(100, 105))   # no se repiten con las de evaluación
 MULTIPLICADORES_LAMBDA = [0.5, 1.0, 2.0, 5.0, 10.0]
 
 ITER_POR_ETAPA = 100_000       # iteraciones por etapa (presupuesto fijo)
@@ -54,13 +54,13 @@ RAZON_T_FINAL = 1e-3           # T_final = T₀ · 1e-3
 PROB_ACEPTACION_INICIAL = 0.80 # criterio para T₀
 N_ESTADOS_CALIBRACION = 200    # estados uniformes para calibrar T₀
 N_MOV_POR_ESTADO = 100         # movimientos por estado para calibrar T₀
-RECALCULO_CADA = 5000          # recalcular sumas desde cero (control de deriva numérica)
+RECALCULO_CADA = 5000          # cada tantas iteraciones se recalculan las sumas desde cero para que no se acumule error numérico
 TOL_FACTIBLE_PP = 1e-9         # tolerancia de factibilidad (pp)
-PASO_TRAYECTORIA = 1000        # cada cuántas iteraciones se anota la trayectoria (si se pide)
+PASO_TRAYECTORIA = 1000        # cada cuántas iteraciones se anota la trayectoria, si se pide
 
 
 class Contexto:
-    """Listas de Python con los datos de la tabla (más rápido que indexar arreglos en el bucle)."""
+    """Datos de la tabla como listas de Python, que en el bucle son más rápidas que los arreglos de numpy."""
 
     def __init__(self, ev):
         self.ev = ev
@@ -72,14 +72,14 @@ class Contexto:
         self.ng = [len(f) for f in self.filas]
         self.G = ev.G
         self.R0, self.V0, self.VS0 = ev.R0, ev.V0, ev.VS0
-        self.margen = 0.0   # margen de seguridad (pp) en cada extremo de la ventana de WPI; 0 = ventana nominal [T, T+1]
+        self.margen = 0.0   # margen de seguridad (pp) en cada extremo de la ventana de WPI; con 0 se usa la ventana normal [T, T+1]
         es_base = ev.esc["es_base"].to_numpy()
-        # Fila del escenario base de cada grupo (inicio del recocido de la etapa 1)
+        # Fila del escenario base de cada grupo, de donde arranca la etapa 1
         self.base = [int(f[es_base[f]][0]) for f in ev.filas_por_grupo]
 
 
 def sumas(ctx, x):
-    """Acumuladores (ΣR, ΣV, Σnum, ΣRM) de una solución, desde cero."""
+    """Calcula desde cero los acumuladores (ΣR, ΣV, Σnum, ΣRM) de una solución."""
     sR = sV = sN = sRM = 0.0
     for r in x:
         sR += ctx.R[r]
@@ -100,8 +100,8 @@ def objetivo(ctx, ind, sR, sV, sRM):
 
 def violacion(ctx, T, sR, sV, sN, thr):
     """
-    d(x) en pp: violación de la ventana de WPI y de los umbrales (R ≥ a_tol, V ≥ b_tol).
-    La ventana se estrecha ctx.margen pp por cada lado.
+    d(x) en pp: cuánto se viola la ventana de WPI y los umbrales (R ≥ a_tol, V ≥ b_tol).
+    La ventana se estrecha ctx.margen pp de cada lado.
     thr: lista de pares (indicador, tol_absoluto) con indicador en {'R', 'V'}.
     """
     W = 100.0 * sN / sR
@@ -117,15 +117,15 @@ def violacion(ctx, T, sR, sV, sN, thr):
 def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA,
              trayectoria=None, etapa=None):
     """
-    Una etapa de recocido. Maximiza Z = f(x) − λ·d(x) partiendo de x0.
+    Una etapa de recocido: maximiza Z = f(x) − λ·d(x) a partir de x0.
     Devuelve (mejor_factible_x, mejor_f, x_final, d_final). mejor_factible_x es None si
     ninguna solución visitada cumple la ventana y los umbrales.
-    trayectoria: lista opcional; si se da, cada PASO_TRAYECTORIA iteraciones se anexa
-    (etapa, iteración, temperatura, f actual, mejor f factible, d). Solo registra: no
-    consume números aleatorios, así que no cambia el resultado.
+    trayectoria: lista opcional. Si se da, cada PASO_TRAYECTORIA iteraciones se le agrega
+    (etapa, iteración, temperatura, f actual, mejor f factible, d). Solo anota; no gasta
+    números aleatorios y por eso no cambia el resultado.
     """
     M = iteraciones
-    # Números aleatorios pre-generados (un grupo y dos uniformes por iteración)
+    # Los números aleatorios se generan antes (un grupo y dos uniformes por iteración)
     gs = rng.integers(0, ctx.G, size=M).tolist()
     us = rng.random(M).tolist()
     ua = rng.random(M).tolist()
@@ -166,7 +166,7 @@ def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA,
         temp *= alfa
         if trayectoria is not None and (k + 1) % PASO_TRAYECTORIA == 0:
             trayectoria.append((etapa, k + 1, temp, f, mejor_f if mejor_x is not None else math.nan, d))
-        if (k + 1) % RECALCULO_CADA == 0:            # evita deriva acumulada
+        if (k + 1) % RECALCULO_CADA == 0:            # para que no se acumule error numérico
             sR, sV, sN, sRM = sumas(ctx, x)
             d = violacion(ctx, T, sR, sV, sN, thr)
             f = objetivo(ctx, ind, sR, sV, sRM)
@@ -176,9 +176,9 @@ def recocido(ctx, T, ind, thr, x0, lam, temp0, rng, iteraciones=ITER_POR_ETAPA,
 
 def temperatura_inicial(ctx, T, ind, thr, lam, rng):
     """
-    T₀ tal que la fracción de movimientos aleatorios aceptados sea PROB_ACEPTACION_INICIAL.
-    Muestrea estados uniformes y movimientos al azar, y busca T₀ por bisección sobre log10(T₀).
-    Devuelve (T₀, número de evaluaciones usadas en la calibración).
+    Busca la T₀ con la que se acepta la fracción PROB_ACEPTACION_INICIAL de los movimientos
+    aleatorios. Muestrea estados uniformes y movimientos al azar, y hace bisección sobre log10(T₀).
+    Devuelve (T₀, evaluaciones que gastó la calibración).
     """
     deltas = []
     for _ in range(N_ESTADOS_CALIBRACION):
@@ -201,7 +201,7 @@ def temperatura_inicial(ctx, T, ind, thr, lam, rng):
     evaluaciones = N_ESTADOS_CALIBRACION * N_MOV_POR_ESTADO
 
     def aceptacion(t):
-        # Movimientos que mejoran se aceptan siempre; los que empeoran, con exp(Δ/t)
+        # Los movimientos que mejoran se aceptan siempre; los que empeoran, con probabilidad exp(Δ/t)
         return float(np.mean(np.where(deltas >= 0, 1.0, np.exp(np.minimum(deltas, 0.0) / t))))
 
     lo, hi = -10.0, 2.0                              # log10 de T₀
@@ -216,7 +216,7 @@ def temperatura_inicial(ctx, T, ind, thr, lam, rng):
 
 def lambda_base(ruta=None):
     """
-    λ₀ = 2 × pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos
+    λ₀ = 2 × la pendiente máxima de R/R0 frente a WPI entre óptimos exactos consecutivos
     del máximo de Revenue (archivo max_revenue_exacto.csv).
     """
     ruta = ruta or (RUTA_RESULTADOS / "max_revenue_exacto.csv")
@@ -232,9 +232,9 @@ def umbral(valor_optimo, valor_base, theta):
 
 def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
     """
-    Cascada por etapas con recocido. Devuelve un diccionario con la solución final,
-    su evaluación y el número de evaluaciones usadas. `trayectoria` (opcional): lista
-    donde se anota la convergencia de cada etapa (ver `recocido`).
+    Cascada por etapas con recocido. Devuelve un diccionario con la solución final, su
+    evaluación y las evaluaciones que se usaron. `trayectoria` es opcional: una lista donde
+    se anota la convergencia de cada etapa (ver `recocido`).
     """
     rng = np.random.default_rng(semilla)
     a, b, _ = orden
@@ -242,7 +242,7 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
     t_inicio = time.time()
     evals = 0
 
-    # ---- Etapa 1: maximizar a desde la solución base ----
+    # Etapa 1: maximizar a, desde la solución base
     T0, ev_cal = temperatura_inicial(ctx, T, a, [], lam, rng)
     evals += ev_cal
     mejor1, f1, x1_final, d1 = recocido(ctx, T, a, [], ctx.base, lam, T0, rng,
@@ -254,7 +254,7 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
     a_star = sR1 if a == "R" else sV1
     a_tol = umbral(a_star, base[a], theta)
 
-    # ---- Etapa 2: maximizar b con a ≥ a_tol, desde el mejor de la etapa 1 ----
+    # Etapa 2: maximizar b con a ≥ a_tol, desde el mejor de la etapa 1
     thr2 = [(a, a_tol)]
     T0, ev_cal = temperatura_inicial(ctx, T, b, thr2, lam, rng)
     evals += ev_cal
@@ -267,7 +267,7 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
     b_star = sR2 if b == "R" else sV2
     b_tol = umbral(b_star, base[b], theta)
 
-    # ---- Etapa 3: maximizar VS con a ≥ a_tol y b ≥ b_tol, desde el mejor de la etapa 2 ----
+    # Etapa 3: maximizar VS con a ≥ a_tol y b ≥ b_tol, desde el mejor de la etapa 2
     thr3 = [(a, a_tol), (b, b_tol)]
     T0, ev_cal = temperatura_inicial(ctx, T, "VS", thr3, lam, rng)
     evals += ev_cal
@@ -282,8 +282,8 @@ def cascada_sa(ctx, T, orden, theta, lam, semilla, trayectoria=None):
 
 def _resultado(ctx, T, orden, theta, x, evals, t_inicio, umbrales, aviso):
     """
-    Evaluación EXACTA (src/evaluate.py) de la solución final.
-    umbrales: lista de (indicador, tol_absoluto) que la solución debe cumplir (R o V).
+    Evaluación exacta de la solución final con src/evaluate.py.
+    umbrales: lista de (indicador, tol_absoluto) que la solución tiene que cumplir (R o V).
     """
     ev = ctx.ev
     xa = np.asarray(x, dtype=np.int64)
@@ -308,7 +308,7 @@ def _resultado(ctx, T, orden, theta, x, evals, t_inicio, umbrales, aviso):
 
 
 def _fallo(ctx, T, orden, theta, x, motivo, evals, t_inicio):
-    """Etapa sin solución factible: se reporta la última solución y su distancia."""
+    """Una etapa no encontró solución factible: se reporta la última solución con su distancia a la ventana."""
     r = _resultado(ctx, T, orden, theta, x, evals, t_inicio, [], motivo)
     r["cumple"] = False
     return r
@@ -316,9 +316,10 @@ def _fallo(ctx, T, orden, theta, x, motivo, evals, t_inicio):
 
 def calibrar_lambda(ctx, exacta, semillas):
     """
-    Barrido de λ = m·λ₀ para m en MULTIPLICADORES_LAMBDA, en el caso R > V > VS, θ = 10 %.
-    Criterio FIJADO ANTES DE CORRER: primero la tasa de factibilidad de la cascada final;
-    en empate, el error absoluto medio de VS frente al exacto (solo entre corridas factibles).
+    Barrido de λ = m·λ₀ para m en MULTIPLICADORES_LAMBDA, con R > V > VS y θ = 10 %.
+    El criterio se fijó antes de correr: primero la tasa de factibilidad de la cascada
+    final y, si empatan, el error absoluto medio de VS contra el exacto (solo en las
+    corridas factibles).
     """
     lam0, pendiente = lambda_base()
     filas = []
@@ -345,7 +346,7 @@ def calibrar_lambda(ctx, exacta, semillas):
 
 
 def cargar_exacta():
-    """Cascada exacta, indexada por (orden, θ en %, T)."""
+    """Lee la cascada exacta, indexada por (orden, θ en %, T)."""
     c = pd.read_csv(RUTA_RESULTADOS / "cascada_exacta.csv")
     return {(r.orden, float(r.theta_pct), int(r.T_pp)): r._asdict()
             for r in c.itertuples(index=False)}
@@ -369,7 +370,7 @@ def main():
     tabla_cal.to_csv(RUTA_RESULTADOS / "sa_calibracion_lambda_corridas.csv", index=False)
     resumen_cal.to_csv(RUTA_RESULTADOS / "sa_calibracion_lambda.csv", index=False)
 
-    # ---- Corridas de evaluación: 30 semillas × T × orden × θ ----
+    # Corridas de evaluación: 30 semillas × T × orden × θ
     filas = []
     for orden in ORDENES:
         for theta in THETAS:

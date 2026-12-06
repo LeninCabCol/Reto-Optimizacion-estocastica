@@ -1,23 +1,23 @@
 """
 Comparación modelo exacto (MILP) vs metaheurística (recocido) y soluciones finales por T.
 
-Gap por indicador (sin Z escalar; no hay ponderaciones):
-    Gap(%) = |Z_exacto − Z_método| / |Z_exacto| × 100,   Z ∈ {R/R0, V/V0, VS} de la solución final
-y la versión firmada (Z_exacto − Z_método)/|Z_exacto| × 100: positiva = el método queda por
-debajo del exacto (misma convención del Entregable 2). Un gap firmado negativo en R o V no
-significa que el recocido supere al óptimo: en la cascada, la etapa 3 solo exige un piso, no
-un valor, para los dos primeros indicadores.
+El gap se calcula por indicador, sin un Z escalar (no hay ponderaciones):
+    Gap(%) = |Z_exacto − Z_método| / |Z_exacto| × 100,   con Z ∈ {R/R0, V/V0, VS} de la solución final
+y también firmado, (Z_exacto − Z_método)/|Z_exacto| × 100, donde un valor positivo quiere decir
+que el método queda por debajo del exacto (igual que en el Entregable 2). Un gap firmado negativo
+en R o V no significa que el recocido le gane al óptimo: en la cascada, la etapa 3 solo exige un
+piso para los dos primeros indicadores, no un valor.
 
 Salidas:
-  results/exp_comparacion_exacto_vs_sa.csv   tabla del formato del archivo de la materia
+  results/exp_comparacion_exacto_vs_sa.csv   tabla con el formato que pide la materia
         (instancia, método, mejor solución, promedio, WPI, gap, tiempo, % factible):
-        I1 por T y orden (con el algoritmo genético de referencia), e I2, I3 y subinstancias
-        con su T de experimento.
+        I1 por T y orden (con el algoritmo genético de referencia), e I2, I3 y las
+        subinstancias con su T de experimento.
   results/exp_soluciones_T0a5.csv   soluciones finales para T = 0 a 5 (PDF del reto, sec. 11.3):
-        vector de escenarios, WPI obtenido, Revenue, Volume, Value Share y si cumple; con el
-        mejor recocido de las 30 semillas (entre las factibles, la de mayor Value Share, la misma
-        regla de resultados_por_T.csv) y la solución exacta; incluye T = 7.5 (sin solución).
-        Para el algoritmo genético se elige la de mayor Revenue (solo maximiza Revenue).
+        vector de escenarios, WPI obtenido, Revenue, Volume, Value Share y si cumple. Trae el
+        mejor recocido de las 30 semillas (entre las factibles, la de mayor Value Share, con la
+        misma regla de resultados_por_T.csv) y la solución exacta; incluye T = 7.5, que no tiene
+        solución. Del algoritmo genético se toma la de mayor Revenue, porque solo maximiza eso.
 
 Ejecución: python src/comparacion_final.py
 """
@@ -34,8 +34,8 @@ IND = {"R": "R_sobre_R0", "V": "V_sobre_V0", "VS": "VS"}
 def mejor_recocido(factibles):
     """Mejor corrida factible del recocido: la de mayor Value Share.
 
-    Es la misma regla que `resultados.py` (tabla_por_T) usa para `resultados_por_T.csv`, así que
-    ambas tablas eligen la misma semilla. Se usa para cualquier orden de prioridad.
+    Es la regla que `resultados.py` (tabla_por_T) usa para `resultados_por_T.csv`, así que las
+    dos tablas eligen la misma semilla. Vale para cualquier orden de prioridad.
     """
     return factibles.sort_values("VS", ascending=False).iloc[0]
 
@@ -99,8 +99,8 @@ def tabla_I1(exacta, sa_c, ga_c):
 
 
 def tabla_otras(esc_tab):
-    """Por cada fila de `exp_escalabilidad.csv` distinta de I1: una fila de MILP (cascada completa o solo
-    nivel 1, según MILP_modo) y, si la fila tiene corridas del recocido, una de recocido (con su T de experimento)."""
+    """Por cada fila de `exp_escalabilidad.csv` que no sea I1 arma una fila de MILP (cascada completa o
+    solo nivel 1, según MILP_modo) y, si tiene corridas del recocido, una de recocido (con su T de experimento)."""
     filas = []
     for _, r in esc_tab.iterrows():
         base = {"instancia": r["instancia"], "T_pp": r["T_pp"], "orden": "R>V>VS",
@@ -118,7 +118,7 @@ def tabla_otras(esc_tab):
                           "brecha_reportada": r.get("MILP_brecha_reportada")})
         else:
             raise ValueError(f"modo de MILP no reconocido: {modo}")
-        if pd.isna(r["SA_corridas"]):          # fila solo del MILP (cascada completa de I3): sin recocido
+        if pd.isna(r["SA_corridas"]):          # fila que solo trae el MILP (cascada completa de I3), sin recocido
             continue
         fila = {**base, "metodo": "Recocido", "corridas": r["SA_corridas"],
                 "pct_factible": 100 * r["SA_factibles"] / r["SA_corridas"],
@@ -178,7 +178,7 @@ def main():
         esc_tab = pd.read_csv(esc_ruta)
         partes.append(tabla_otras(esc_tab[esc_tab["instancia"] != "I1"]))
     tabla = pd.concat(partes, ignore_index=True)
-    for col in ["corridas"]:                     # enteros: que una fila con celdas vacías no los vuelva decimales
+    for col in ["corridas"]:                     # se dejan como enteros aunque haya celdas vacías
         if col in tabla:
             tabla[col] = tabla[col].astype("Int64")
     tabla.to_csv(RUTA_RESULTADOS / "exp_comparacion_exacto_vs_sa.csv", index=False)

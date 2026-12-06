@@ -1,19 +1,19 @@
 """
 Evaluador de soluciones (Entregable 2, método jerárquico).
 
-Una solución es un vector x = [e_1, …, e_G] con exactamente un escenario por grupo,
-en el orden canónico de grupos (ver src/data.py). En este módulo cada e_g se representa
-con la FILA de la tabla de escenarios (data/processed/escenarios_agregados.csv), así que
-x es un arreglo de enteros de longitud G (o un lote de B soluciones, forma (B, G)).
+Una solución es un vector x = [e_1, …, e_G] con un escenario por grupo, en el orden de
+grupos que define src/data.py. Aquí cada e_g es la fila de la tabla de escenarios
+(data/processed/escenarios_agregados.csv), así que x es un arreglo de enteros de longitud G
+(o un lote de B soluciones, de forma (B, G)).
 
-Indicadores del portafolio (sumas sobre los grupos, complejidad O(G) por solución):
+Indicadores del portafolio (sumas sobre los grupos, O(G) por solución):
     R(x)   = Σ_g R_{g,e_g}
     V(x)   = Σ_g V_{g,e_g}
     VS(x)  = R(x) / Σ_g RM_{g,e_g}          (decisión D4)
     WPI(x) = 100 · Σ_g num_{g,e_g} / R(x)   (decisión D1b)
 
-Además incluye un cálculo de REFERENCIA producto por producto (independiente de la
-tabla agregada) para verificar el evaluador.
+También trae un cálculo de referencia producto por producto, que no usa la tabla
+agregada, para comprobar el evaluador.
 
 Ejecución: python src/evaluate.py   (corre la verificación con semilla fija)
 """
@@ -24,7 +24,7 @@ import pandas as pd
 from data import (LLAVE_GRUPO, construir_escenarios, leer_csv, valores_base,
                   validar)
 
-# Semilla fija para la verificación (se registra aquí y en el reporte)
+# Semilla fija de la verificación
 SEMILLA_VERIFICACION = 0
 N_SOLUCIONES_VERIFICACION = 1000
 TOL_VERIFICACION = 1e-9   # error relativo máximo aceptado
@@ -32,11 +32,11 @@ TOL_VERIFICACION = 1e-9   # error relativo máximo aceptado
 
 class Evaluador:
     """
-    Evalúa soluciones de forma vectorizada a partir de la tabla de escenarios.
+    Evalúa soluciones en lote a partir de la tabla de escenarios.
     """
 
     def __init__(self, esc):
-        # Los arreglos siguen el orden de la tabla: primero por grupo g, luego por escenario.
+        # Los arreglos siguen el orden de la tabla: por grupo g y, dentro del grupo, por escenario.
         self.esc = esc.reset_index(drop=True)
         self.R = self.esc["R"].to_numpy(dtype=float)
         self.V = self.esc["V"].to_numpy(dtype=float)
@@ -45,7 +45,7 @@ class Evaluador:
         self.g = self.esc["g"].to_numpy(dtype=np.int64)
         self.G = int(self.g.max()) + 1
 
-        # Filas de la tabla que pertenecen a cada grupo (para muestrear o validar)
+        # Filas de la tabla de cada grupo, para muestrear y validar
         self.filas_por_grupo = [np.flatnonzero(self.g == k) for k in range(self.G)]
 
         base = valores_base(self.esc)
@@ -53,9 +53,8 @@ class Evaluador:
         self.V0 = base["V0"]
         self.VS0 = base["VS0"]
 
-    # ------------------------------------------------------------------
     def fila(self, g, escenario_id):
-        """Devuelve la fila de la tabla que corresponde al grupo g y al ID de escenario."""
+        """Fila de la tabla del grupo g con ese ID de escenario."""
         filas = self.filas_por_grupo[g]
         ids = self.esc["escenario"].to_numpy()[filas]
         pos = np.flatnonzero(ids == escenario_id)
@@ -64,15 +63,15 @@ class Evaluador:
         return int(filas[pos[0]])
 
     def desde_ids(self, ids_por_grupo):
-        """Convierte una lista de IDs de escenario (uno por grupo, orden canónico) en x."""
+        """Pasa una lista de IDs de escenario (uno por grupo, en el orden de grupos) a x."""
         return np.array([self.fila(g, e) for g, e in enumerate(ids_por_grupo)], dtype=np.int64)
 
     def a_ids(self, x):
-        """Convierte x (filas de la tabla) en la lista de IDs de escenario por grupo."""
+        """Pasa x (filas de la tabla) a la lista de IDs de escenario de cada grupo."""
         return self.esc["escenario"].to_numpy()[np.asarray(x)].tolist()
 
     def validar_solucion(self, x):
-        """Comprueba que x tenga exactamente un escenario por grupo, en el orden canónico."""
+        """Revisa que x tenga un escenario por grupo y en el orden correcto."""
         x = np.asarray(x, dtype=np.int64)
         if x.ndim != 1 or len(x) != self.G:
             raise ValueError(f"x debe tener longitud {self.G}.")
@@ -80,7 +79,6 @@ class Evaluador:
             raise ValueError("x no tiene un escenario por grupo en orden canónico.")
         return x
 
-    # ------------------------------------------------------------------
     def evaluar(self, X):
         """
         X: arreglo (G,) o (B, G) con filas de la tabla.
@@ -107,11 +105,9 @@ class Evaluador:
         return np.maximum(0.0, np.maximum(T - wpi, wpi - (T + 1.0)))
 
 
-# ----------------------------------------------------------------------
-# Cálculo de REFERENCIA producto por producto (no usa la tabla agregada)
-# ----------------------------------------------------------------------
+# Cálculo de referencia producto por producto (no usa la tabla agregada)
 def preparar_referencia(resultados):
-    """Agrupa las filas crudas por (grupo, escenario) una sola vez, para acelerar la verificación."""
+    """Agrupa las filas crudas por (grupo, escenario) una vez, para que la verificación vaya más rápido."""
     return {llave: df for llave, df in resultados.groupby(
         LLAVE_GRUPO + ["escenario"], sort=True)}
 
@@ -121,7 +117,7 @@ def evaluar_producto_a_producto(ref, grupos_canonicos, ids_por_grupo):
     ref: diccionario de preparar_referencia().
     grupos_canonicos: lista de tuplas (id_optimizacion, territorio, categoria) en orden canónico.
     ids_por_grupo: lista de IDs de escenario, uno por grupo.
-    Recorre cada producto del escenario elegido y acumula sumas directamente de las filas crudas.
+    Recorre cada producto del escenario elegido y suma directo de las filas crudas.
     """
     R = V = num = RM = 0.0
     for llave_grupo, esc_id in zip(grupos_canonicos, ids_por_grupo):
@@ -142,7 +138,7 @@ def evaluar_producto_a_producto(ref, grupos_canonicos, ids_por_grupo):
 
 
 def base_producto_a_producto(resultados):
-    """Valores base R0, V0, VS0 con precio_base y volumen_base, producto por producto."""
+    """Valores base R0, V0 y VS0 con precio_base y volumen_base, producto por producto."""
     prod = resultados.drop_duplicates(LLAVE_GRUPO + ["id_producto"]).copy()
     prod["ing"] = prod["precio_base"] * prod["volumen_base"]
     R0 = float(prod["ing"].sum())
@@ -154,23 +150,22 @@ def base_producto_a_producto(resultados):
     return {"R0": R0, "V0": V0, "VS0": R0 / RM0}
 
 
-# ----------------------------------------------------------------------
 def verificar(esc, resultados, n=N_SOLUCIONES_VERIFICACION, semilla=SEMILLA_VERIFICACION):
     """
-    Criterio de aceptación: el evaluador vectorizado coincide, con error
-    relativo ≤ 1e-9, con el cálculo producto por producto en `n` soluciones aleatorias.
-    El muestreo es uniforme e independiente por grupo (elección de diseño).
+    El evaluador en lote tiene que coincidir con el cálculo producto por producto, con
+    error relativo ≤ 1e-9, en `n` soluciones aleatorias. El muestreo es uniforme e
+    independiente por grupo (así lo elegimos).
     """
     ev = Evaluador(esc)
     rng = np.random.default_rng(semilla)
 
-    # Orden canónico de grupos (llave) y escenarios por grupo para la referencia
+    # Llaves de los grupos en orden, para la referencia
     grupos_canonicos = (esc.drop_duplicates("g").sort_values("g")[LLAVE_GRUPO]
                         .itertuples(index=False, name=None))
     grupos_canonicos = list(grupos_canonicos)
     ref = preparar_referencia(resultados)
 
-    # Muestreo: una fila uniforme por grupo, repetido n veces
+    # Una fila al azar por grupo, n veces
     X = np.empty((n, ev.G), dtype=np.int64)
     for k in range(ev.G):
         filas = ev.filas_por_grupo[k]
@@ -196,7 +191,7 @@ def main():
     validar(resultados, resumen)
     esc = construir_escenarios(resultados)
 
-    # Base: la versión agregada y la de producto por producto deben coincidir
+    # La base agregada y la de producto por producto deben coincidir
     base_agg = valores_base(esc)
     base_ref = base_producto_a_producto(resultados)
     print("Base agregada  :", base_agg)
@@ -208,7 +203,7 @@ def main():
         print(f"  error relativo máximo en {m}: {e:.3e}")
     print("ACEPTACION (error relativo <= 1e-9):", "CUMPLE" if cumple else "NO CUMPLE")
 
-    # Ejemplo de uso: evaluar la solución base (escenario base de cada grupo)
+    # Ejemplo: evaluar la solución base (el escenario base de cada grupo)
     base_ids = esc[esc["es_base"]].groupby("g")["escenario"].first().tolist()
     x_base = ev.desde_ids(base_ids)
     print("Solución con escenarios base (evaluador):", ev.evaluar(x_base))

@@ -1,20 +1,20 @@
 """
 Verificaciones independientes de los experimentos del entregable 3.
 
-Cada prueba recalcula la cifra por un camino distinto del que la produjo (otro código, otra
-fuente o la tabla original de datos) y la compara con lo guardado en `results/`.
+Cada prueba vuelve a calcular la cifra por un camino distinto del que la produjo (otro
+código, otra fuente o la tabla original de datos) y la compara con lo que hay en `results/`.
 
-  E1  No regresión: ningún archivo validado cambió salvo los autorizados.
+  E1  Que no haya cambios inesperados: ningún archivo validado cambió salvo los autorizados.
   E2  Recocido nuevo = recocido anterior (escenarios idénticos, T = 0 a 5, 30 semillas, ambos órdenes).
   E3  MILP nuevo = cascada exacta anterior (≤ 1e-9); estado y brecha registrados.
   E4  Indicadores recalculados producto por producto desde el CSV original (sin el evaluador).
-  E5  Brechas de las tablas = fórmula del archivo de la materia recalculada con una función aparte.
+  E5  Las brechas de las tablas = la fórmula del archivo de la materia, recalculada con una función aparte.
   E6  Monte Carlo de 1,000: reproducibilidad, media ≈ valor determinista, probabilidades e
       intervalos coherentes, y consistencia con N = 100,000.
   E7  El muestreo de factibilidad reproduce `montecarlo_factibilidad.csv` (T = 0 a 5).
   E8  Instancias: conteos de I1 por dos caminos (tabla agregada y CSV original).
   E9  Frontera de factibilidad: máximo alcanzable y primer T infactible.
-  E10 Higiene del repositorio: sin referencias prohibidas ni `__pycache__`.
+  E10 Limpieza del repositorio: sin referencias prohibidas ni `__pycache__`.
   E11 El entorno registrado coincide con los datos de la computadora.
   E12 Mejor recocido y solución exacta de cada T (0 a 5, ambos órdenes) coinciden con
       `resultados_por_T.csv`, incluida la semilla del rótulo.
@@ -22,7 +22,7 @@ fuente o la tabla original de datos) y la compara con lo guardado en `results/`.
   E5b Brecha media del genético recalculada con una función aparte (corridas factibles).
   E5c Brecha media del recocido de las instancias de cascada completa distintas de I1,
       recalculada con sus 30 corridas (I3 se omite: solo tiene el nivel 1 del MILP).
-  E15 Estado, status de HiGHS y tiempos del MILP registrados en exp_escalabilidad.csv, por modo.
+  E15 Estado, status de HiGHS y tiempos del MILP en exp_escalabilidad.csv, por modo.
   E16 P(factibilidad completa) ≤ min de sus componentes en exp_mc1000_soluciones.csv.
 
 Salidas:
@@ -57,7 +57,7 @@ def registrar(prueba, descripcion, valor, criterio, cumple):
 
 
 def _claves_float(df, cols):
-    """Claves numéricas como float (T_pp redondeado a 6 cifras): evita el aviso de merge int/float sin cambiar valores."""
+    """Pasa las claves numéricas a float (T_pp redondeado a 6 cifras) para que el merge no avise de int contra float. No cambia los valores."""
     df = df.copy()
     for c in cols:
         df[c] = df[c].astype(float)
@@ -70,7 +70,6 @@ def ids_de(c):
     return [int(e) for e in str(c).split(";")]
 
 
-# ----------------------------------------------------------------------------------------
 def e1():
     base = dict(pd.read_csv(RUTA / "exp_linea_base_hashes.csv").values)
     actual = linea_base.estado()
@@ -120,7 +119,7 @@ def e3():
 
 
 def producto_a_producto(resultados, ids):
-    """R, V, WPI y VS del portafolio desde el CSV original (sin Evaluador): un escenario por grupo."""
+    """R, V, WPI y VS del portafolio directo del CSV original (sin Evaluador), con un escenario por grupo."""
     llaves = resultados.drop_duplicates(LLAVE_GRUPO)[LLAVE_GRUPO].sort_values(LLAVE_GRUPO).reset_index(drop=True)
     partes = []
     for i, (_, g) in enumerate(llaves.iterrows()):
@@ -159,7 +158,7 @@ def e5():
     ex = pd.read_csv(RUTA / "exp_exacto_cascada.csv")
     sa = pd.read_csv(RUTA / "exp_sa_corridas.csv")
 
-    def gap(z_exacto, z):          # fórmula del archivo de la materia
+    def gap(z_exacto, z):          # la fórmula del archivo de la materia
         return abs(z_exacto - z) / abs(z_exacto) * 100
 
     peor, n = 0.0, 0
@@ -181,7 +180,7 @@ def e5():
 
 def e6(resultados, esc, ev):
     t = pd.read_csv(RUTA / "exp_mc1000_soluciones.csv")
-    # (a) la media simulada de R y V coincide con el valor determinista (linealidad)
+    # (a) la media simulada de R y V coincide con el valor determinista (por la linealidad)
     z = []
     for m, det in [("R_sobre_R0", "det_R_sobre_R0"), ("V_sobre_V0", "det_V_sobre_V0")]:
         z.append(((t[f"{m}_media"] - t[det]) / (t[f"{m}_desv"] / np.sqrt(t["n_sim"]))).abs())
@@ -198,7 +197,7 @@ def e6(resultados, esc, ev):
     dif = abs(float((sim["R"] / ev.R0).mean()) - float(r["R_sobre_R0_media"]))
     registrar("E6b", "Repetir una simulación con la misma semilla da la misma media de R/R0",
               f"{dif:.2e}", "diferencia ≤ 1e-12", dif <= 1e-12)
-    # (c) probabilidades en [0, 1] e intervalos que contienen la estimación; positividad del volumen
+    # (c) probabilidades entre 0 y 1, intervalos que contienen la estimación y volumen positivo
     ok = bool(((t["P_wpi"].between(0, 1)) & (t["P_wpi_ic95_inf"] <= t["P_wpi"] + 1e-12)
                & (t["P_wpi"] <= t["P_wpi_ic95_sup"] + 1e-12)
                & (t["P_factible_completa"] <= t["P_wpi"] + 1e-12)).all())
@@ -206,7 +205,7 @@ def e6(resultados, esc, ev):
               f"{len(t)} filas", "todas cumplen", ok)
     registrar("E6d", "Factor de volumen mínimo observado en las simulaciones (positividad)",
               f"{t['factor_volumen_min'].min():.3f}", "> 0", t["factor_volumen_min"].min() > 0)
-    # (e) consistencia con 100,000
+    # (e) consistencia con N = 100,000
     c = pd.read_csv(RUTA / "exp_mc1000_vs_100k.csv")
     dentro = float((c["diferencia_en_errores_estandar"].abs() <= 3).mean())
     registrar("E6e", "Estadísticos de N = 1,000 dentro de 3 errores estándar de los de N = 100,000",
@@ -258,7 +257,7 @@ def e9():
 
 
 def e10():
-    # Términos que no pueden aparecer en el repo; se separan en fragmentos para no escribirlos completos aquí.
+    # Términos que no deben aparecer en el repo; van partidos en fragmentos para no escribirlos completos aquí.
     terminos = ["entregable 3" + r"\.1", "Cla" + "ude", "plan" + "_entregable", r"\bPaso \d+\b", "Co-" + "Authored"]
     prohibidos = re.compile("|".join(terminos), re.IGNORECASE)
     excluidos = ("docs/etapa3", "docs/entregable2/exploracion", "docs/entregable2/" + "plan" + "_entregable2.md")
@@ -296,8 +295,8 @@ def e11():
 def e12():
     """Exacto y mejor recocido de T = 0 a 5 (ambos órdenes): mismos escenarios y semilla que resultados_por_T.csv.
 
-    Las filas de T = 7.5 no tienen contraparte en resultados_por_T.csv y se omiten. Las filas sin
-    solución (escenarios_ids vacío) también se omiten.
+    Se omiten las filas de T = 7.5, que no tienen pareja en resultados_por_T.csv, y las que no
+    tienen solución (escenarios_ids vacío).
     """
     s = pd.read_csv(RUTA / "exp_soluciones_T0a5.csv")
     r = pd.read_csv(RUTA / "resultados_por_T.csv")
@@ -355,7 +354,7 @@ def e5b():
 
 
 def e5c(esc):
-    """Brecha media del recocido en las instancias de cascada completa distintas de I1, con sus 30 corridas."""
+    """Brecha media del recocido en las instancias con cascada completa que no son I1, con sus 30 corridas."""
     lam, _ = lambda_calibrado()
     filas = pd.read_csv(RUTA / "exp_escalabilidad.csv")
     peor, n, instancias = 0.0, 0, []
@@ -378,7 +377,7 @@ def e5c(esc):
 
 
 def e13(ev):
-    """El recocido con y sin registro de trayectoria devuelve el mismo vector final (3 semillas, T = 3)."""
+    """El recocido con y sin registro de trayectoria da el mismo vector final (3 semillas, T = 3)."""
     ctx = sa.Contexto(ev)
     lam, _ = lambda_calibrado()
     iguales = 0
@@ -392,7 +391,7 @@ def e13(ev):
 
 
 def e15():
-    """Estado del MILP registrado en exp_escalabilidad.csv, por modo: consistente con el status de HiGHS y el tiempo."""
+    """Que el estado del MILP en exp_escalabilidad.csv, por modo, sea coherente con el status de HiGHS y el tiempo."""
     t = pd.read_csv(RUTA / "exp_escalabilidad.csv")
     modo = t["MILP_modo"].astype(str)
     malas, n = [], 0
@@ -427,7 +426,7 @@ def e15():
 
 
 def e16():
-    """P(factibilidad completa) no supera a ninguno de sus componentes (misma simulación; desigualdad exacta)."""
+    """P(factibilidad completa) no pasa de ninguno de sus componentes (misma simulación, desigualdad exacta)."""
     t = pd.read_csv(RUTA / "exp_mc1000_soluciones.csv")
     cota = t[["P_wpi", "P_R_ge_Rtol", "P_V_ge_Vtol"]].min(axis=1)
     viola = int((t["P_factible_completa"] > cota).sum())

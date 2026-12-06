@@ -1,18 +1,20 @@
 """
-Análisis de factibilidad del WPI: curva "WPI vs función objetivo" y frontera de factibilidad.
+Análisis de factibilidad del WPI: la curva "WPI contra función objetivo" y la frontera de factibilidad.
 
 Qué produce:
   results/exp_curva_exacta.csv        R/R0, V/V0, VS y WPI de la cascada exacta (θ = 10 %) para
-                                      T = 0 a 7.2 en pasos de 0.1 y ambos órdenes. Se toma de la
-                                      rejilla ya calculada de la aplicación (app/datos/exacto_rejilla.csv)
-                                      tras verificarla contra `exp_exacto_cascada.csv`; la columna de
-                                      tiempo de esa rejilla se DESCARTA (se corrió con 6 procesos).
-  results/exp_curva_sa.csv            recocido con 30 semillas, orden R>V>VS, por T de la malla
+                                      T de 0 a 7.2 en pasos de 0.1 y los dos órdenes. Sale de la
+                                      rejilla que ya se calculó para la aplicación
+                                      (app/datos/exacto_rejilla.csv), después de comprobarla contra
+                                      `exp_exacto_cascada.csv`. Se descarta la columna de tiempo de
+                                      esa rejilla porque se corrió con 6 procesos en paralelo.
+  results/exp_curva_sa.csv            recocido con 30 semillas, orden R>V>VS, en los T de la malla
                                       (0, 0.5, …, 7.0, 7.1, 7.2, 7.5): tasa factible, medias, tiempo.
   results/exp_factibilidad_muestreo.csv  proporción de portafolios uniformes que caen en la ventana
-                                      [T, T+1], T = 0, 0.5, …, 8, con N = 10^7 (misma semilla y bloques
-                                      que `muestreo.py`) y su intervalo de Wilson; número estimado de
-                                      combinaciones factibles = proporción × tamaño del espacio.
+                                      [T, T+1], con T = 0, 0.5, …, 8 y N = 10^7 (misma semilla y
+                                      bloques que `muestreo.py`), con su intervalo de Wilson. El
+                                      número estimado de combinaciones factibles es la proporción
+                                      por el tamaño del espacio de búsqueda.
   results/exp_factibilidad_resumen.csv   resumen por categoría de WPI (bajo, medio, alto, cercano al
                                       límite, infactible).
 
@@ -47,7 +49,7 @@ CATEGORIAS = [("bajo", 0), ("bajo", 1), ("medio", 3), ("alto", 5), ("alto", 6),
 
 
 def curva_exacta():
-    """Rejilla de la aplicación, verificada contra el registro propio de la cascada exacta."""
+    """Toma la rejilla de la aplicación y la comprueba contra el registro propio de la cascada exacta."""
     rejilla = pd.read_csv(RUTA_REJILLA)
     propio = pd.read_csv(RUTA_RESULTADOS / "exp_exacto_cascada.csv")
     propio = propio[propio["cumple"] == True]
@@ -68,7 +70,7 @@ def curva_exacta():
 
 
 def curva_sa(ctx, lam):
-    """Recocido de la malla; reutiliza los T ya corridos en exp_sa_corridas.csv."""
+    """Recocido en la malla de T; reutiliza los que ya están corridos en exp_sa_corridas.csv."""
     previas = pd.read_csv(RUTA_RESULTADOS / "exp_sa_corridas.csv")
     previas = previas[previas["orden"] == ">".join(ORDEN)]
     tiene = set(np.round(previas["T_pp"].unique(), 6))
@@ -103,8 +105,8 @@ def curva_sa(ctx, lam):
 
 def muestreo_ventanas(ev, n, semilla=SEMILLA_MUESTREO, bloque=TAMANO_BLOQUE):
     """
-    Cuenta, para cada T de la malla, cuántas soluciones uniformes al azar caen en [T, T+1].
-    Misma secuencia aleatoria que `muestreo.muestrear` (un escenario uniforme por grupo).
+    Cuenta, para cada T de la malla, cuántas soluciones al azar (uniformes) caen en [T, T+1].
+    Usa la misma secuencia aleatoria que `muestreo.muestrear` (un escenario uniforme por grupo).
     """
     rng = np.random.default_rng(semilla)
     cuentas = np.zeros(len(T_MUESTREO), dtype=np.int64)
@@ -137,7 +139,7 @@ def tabla_muestreo(ev, n):
             fila["combinaciones_factibles_estimadas"] = float(10 ** (np.log10(k / n) + log10_espacio))
             fila["cota_superior_proporcion_regla_de_tres"] = np.nan
         else:
-            fila["combinaciones_factibles_estimadas"] = np.nan          # no estimable con 0 aciertos
+            fila["combinaciones_factibles_estimadas"] = np.nan          # con 0 aciertos no se puede estimar
             fila["cota_superior_proporcion_regla_de_tres"] = 3.0 / n
         filas.append(fila)
     tabla = pd.DataFrame(filas)
@@ -184,8 +186,9 @@ def resumen_categorias(exacta_casc, curva, sa_t, muestreo):
         if len(m):
             fila["proporcion_factible_muestreo_uniforme"] = float(m["proporcion"].iloc[0])
             fila["combinaciones_factibles_estimadas"] = float(m["combinaciones_factibles_estimadas"].iloc[0])
-        # Nota: "sin solución factible" (el recocido tuvo 0 corridas factibles) se distingue de
-        # "método no ejecutado en este T" (celda vacía). Las celdas vacías no se rellenan con ceros.
+        # Ojo con la diferencia: "sin solución factible" es que el recocido tuvo 0 corridas
+        # factibles, y una celda vacía es que el método no se ejecutó en ese T. Las celdas
+        # vacías no se rellenan con ceros.
         notas = []
         if len(s) and float(s["tasa_factible"].iloc[0]) == 0.0:
             notas.append(f"recocido: 0 de {int(s['corridas'].iloc[0])} corridas factibles")

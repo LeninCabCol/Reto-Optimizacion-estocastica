@@ -1,6 +1,6 @@
-# Modelo matemático — Entregable 2 (borrador de la sección del documento)
+# Modelo matemático
 
-Método jerárquico (cascada de prioridades) con tolerancia, **sin ponderaciones numéricas**. Todo número citado sale de `data/processed/escenarios_agregados.csv` (construido por `src/data.py`) o de los archivos de `results/` indicados.
+El método es jerárquico: una cascada de prioridades con tolerancia y sin ponderaciones numéricas. Todas las cifras de este documento salen de `data/processed/escenarios_agregados.csv` (lo construye `src/data.py`) o de los archivos de `results/` que se mencionan.
 
 ## 1. Conjuntos
 
@@ -13,7 +13,7 @@ Método jerárquico (cascada de prioridades) con tolerancia, **sin ponderaciones
 | `K` | Territorios | 6 (TERR_A … TERR_F) | `Resultados de Optimizacion.csv` |
 | `𝒯` | Valores de WPI objetivo | `{0, 1, 2, 3, 4, 5}` % | Valores a reportar |
 
-El orden canónico de los grupos define el orden del vector solución `x = [e_1, …, e_G]`.
+El orden de los grupos define el orden del vector solución `x = [e_1, …, e_G]`.
 
 ## 2. Parámetros
 
@@ -41,7 +41,7 @@ El orden canónico de los grupos define el orden del vector solución `x = [e_1,
 | `θ` | 10 % (sensibilidad: 0, 5, 10, 20 %) | Tolerancia de cada nivel de la cascada |
 | Orden de prioridad | `R > V > VS` (principal); `V > R > VS` (comparación) | Ordinal, sin pesos |
 
-**Nivel de competencia (parámetro pedido por la materia).** Interpretación del equipo, no confirmada con los profesores: la competencia es el **conflicto entre indicadores** y la "ponderación" es el **orden de prioridad**. Su valor se entrega en `results/competencia_correlacion.csv` (correlaciones entre `R/R0`, `V/V0` y `VS` en la muestra de 10⁷ soluciones). Las transferencias de volumen (VTM) no entran al modelo (decisión D3); se presentan como tabla descriptiva π_{c→c'} en `results/vtm_pi_categoria.csv`.
+**Nivel de competencia (lo pide la materia).** Es una interpretación del equipo que no se confirmó con los profesores: la competencia es el conflicto entre indicadores y la "ponderación" es el orden de prioridad. Su valor está en `results/competencia_correlacion.csv` (correlaciones entre `R/R0`, `V/V0` y `VS` en la muestra de 10⁷ soluciones). Las transferencias de volumen (VTM) no entran al modelo (decisión D3); solo se describen en la tabla π_{c→c'} de `results/vtm_pi_categoria.csv`.
 
 ## 3. Variables de decisión
 
@@ -78,7 +78,7 @@ La violación en puntos porcentuales de una solución es `d(x) = max(0, T − WP
 
 ## 5. Función objetivo: cascada jerárquica sin pesos
 
-Cada nivel es un problema con restricciones lineales. Se resuelven en orden, con el mismo conjunto de restricciones de ventana en todos los niveles.
+Cada nivel es un problema con restricciones lineales. Se resuelven en orden y todos usan la misma ventana de WPI.
 
 **Nivel 1.** Maximizar el primer indicador `a`:
 
@@ -102,17 +102,17 @@ Sea `b*` el óptimo y `b_tol = b* − θ·|b* − b₀|`.
 max  VS(x)       s.a.  a(x) ≥ a_tol,  b(x) ≥ b_tol,  ventana de WPI
 ```
 
-`VS` es un cociente. Se maximiza con Dinkelbach sobre MILPs lineales: a partir de `λ = VS(x⁽⁰⁾)`, se resuelve `max Σ x (R − λ·RM)` con las mismas restricciones; `λ` se actualiza con `VS` de la solución obtenida hasta que deja de mejorar.
+`VS` es un cociente. Se maximiza con Dinkelbach sobre MILPs lineales: se parte de `λ = VS(x⁽⁰⁾)` y se resuelve `max Σ x (R − λ·RM)` con las mismas restricciones; `λ` se actualiza con el `VS` de la solución obtenida, hasta que deja de mejorar.
 
-**Por qué en etapas y no con una sola función.** Comparar soluciones "con tolerancia" no es transitivo, así que no se puede usar una comparación directa. Cada nivel es un problema de optimización normal .
+**Por qué en etapas y no con una sola función.** Comparar soluciones "con tolerancia" no es transitivo, así que no sirve una comparación directa. En cambio, cada nivel es un problema de optimización normal.
 
-**Por qué no hay pesos.** Los indicadores se ordenan por prioridad (directriz del profesor). El único número del método es `θ`, que se reporta con sensibilidad.
+**Por qué no hay pesos.** Los indicadores se ordenan por prioridad, como pidió el profesor. El único número del método es `θ`, y se reporta con su sensibilidad.
 
 ## 6. Problema de referencia exacto
 
-Cada nivel se resuelve como un MILP con `scipy.optimize.milp` (HiGHS), con `mip_rel_gap = 1e-9`. El valor por defecto de HiGHS (1e-4) no garantiza optimalidad exacta; `src/verificar_exacto.py` muestra que con ese valor se obtiene la cifra de referencia previa para T = 0, que resultó subóptima en 2·10⁻⁵ relativo (ver el reporte de resultados).
+Cada nivel se resuelve como un MILP con `scipy.optimize.milp` (HiGHS), con `mip_rel_gap = 1e-9`. El valor por defecto de HiGHS (1e-4) no asegura el óptimo exacto: `src/verificar_exacto.py` muestra que con ese valor sale la cifra de referencia anterior para T = 0, que resultó subóptima por 2·10⁻⁵ en términos relativos.
 
-## 7. Supuestos y decisiones (a justificar en el documento)
+## 7. Supuestos y decisiones
 
 | Supuesto o decisión | Justificación |
 |---|---|
@@ -125,8 +125,8 @@ Cada nivel se resuelve como un MILP con `scipy.optimize.milp` (HiGHS), con `mip_
 | `θ = 10 %` (sensibilidad 0, 5, 10, 20 %) | Sacrificio pequeño y conservador; sin tolerancia la cascada no pasa del primer nivel |
 | Escenario base por `precio_simulado = precio_base` (D7) | En 7 de 22 grupos el escenario 0 no es el base (verificado en `escenarios_agregados.csv`: el escenario 0 es base en 15 grupos) |
 
-## 8. Fuera del modelo de la Etapa 2
+## 8. Lo que queda fuera del modelo
 
-- Penalización continua del WPI (D6): solo se usa en el recocido, no en los MILP.
-- Ruido en el volumen (Monte Carlo con ruido en el volumen): no entra al modelo de optimización. Se aplica después de la búsqueda para evaluar las soluciones (valor esperado, dispersión y probabilidad de cumplir la ventana del WPI) y para elegir el margen de seguridad; ver `src/montecarlo.py` y `src/margen_seguridad.py`.
-- Frente de Pareto por ε-constraint: queda opcional para la Etapa 3.
+- La penalización continua del WPI (D6) solo se usa en el recocido, no en los MILP.
+- El ruido en el volumen (Monte Carlo) no entra al modelo de optimización. Se aplica después de la búsqueda, para evaluar las soluciones (valor esperado, dispersión y probabilidad de cumplir la ventana del WPI) y para elegir el margen de seguridad. Está en `src/montecarlo.py` y `src/margen_seguridad.py`.
+- El frente de Pareto por ε-constraint no se calculó; queda como extensión posible.
